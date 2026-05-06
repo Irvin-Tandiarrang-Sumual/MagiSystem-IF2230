@@ -1,28 +1,33 @@
 package core
 
-import "fmt"
+/*
+BaseNode bukan Node karena ada method yg ga di-implement
+BaseNode perannya cuma ngebantu simpan data
+*/
+type Node interface {
+	HandleReceive(rawBytes []byte)
+	GetInterfaceByPortNumber(portNumber int) *Interface
+	GetAllInterfaces() map[int]*Interface
+	GetType() string
+}
 
-type Node struct {
+type BaseNode struct {
 	Name       string
 	Interfaces map[int]*Interface //  Memetakan port_number -> Interface object
 }
 
-func NewNode(name string) *Node {
-	n := &Node{
+func NewBaseNode(name string) *BaseNode {
+	n := &BaseNode{
 		Name:       name,
 		Interfaces: make(map[int]*Interface),
 	}
 	return n
 }
 
-func (n *Node) HandleReceive(rawBytes []byte) {
-	fmt.Println("Wei ini isi apakah :///////////")
-}
-
-func (n *Node) GetInterfaceByPortNumber(portNumber int) *Interface {
+func (n *BaseNode) GetInterfaceByPortNumber(portNumber int) *Interface {
 	return n.Interfaces[portNumber]
 }
 
-func (n *Node) GetAllInterfaces() *map[int]*Interface {
-	return &n.Interfaces
+func (n *BaseNode) GetAllInterfaces() map[int]*Interface {
+	return n.Interfaces
 }
