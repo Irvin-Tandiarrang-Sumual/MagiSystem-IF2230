@@ -1,13 +1,13 @@
 package core
 
 type Interface struct {
-	Node       *Node
+	Node       Node
 	PortNumber int
 	MacAddress string
 	Link       *Link
 }
 
-func NewInterface(node *Node, portNumber int, macAddress string) *Interface {
+func NewInterface(node Node, portNumber int, macAddress string) *Interface {
 	i := &Interface{
 		Node:       node,
 		PortNumber: portNumber,
