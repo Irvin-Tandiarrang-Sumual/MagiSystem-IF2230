@@ -9,6 +9,7 @@ type Node interface {
 	GetInterfaceByPortNumber(portNumber int) *Interface
 	GetAllInterfaces() map[int]*Interface
 	GetType() string
+	GetName() string // Ngikut buat best practice aja
 }
 
 type BaseNode struct {
@@ -30,4 +31,8 @@ func (n *BaseNode) GetInterfaceByPortNumber(portNumber int) *Interface {
 
 func (n *BaseNode) GetAllInterfaces() map[int]*Interface {
 	return n.Interfaces
+}
+
+func (n *BaseNode) GetName() string {
+	return n.Name
 }
