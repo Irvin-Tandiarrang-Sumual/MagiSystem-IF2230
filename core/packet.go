@@ -1,11 +1,7 @@
 package core
 
 type PacketBaseClass struct {
-	// header
-	SourceIPAddress      string
-	DestinationIPAddress string
-	PortNumber           int
-	SequenceNumber       int
+	// header berbeda tiap turunan
 
 	// payload
 	Data []byte
@@ -28,5 +24,8 @@ func (p *PacketBaseClass) ToBytes() []byte {
 
 func (p *PacketBaseClass) FromBytes(data []byte) error {
 	// hm
+	p.Data = make([]byte, len(data))
+	copy(p.Data,data)
+	
 	return nil
 }
