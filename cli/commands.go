@@ -1,8 +1,19 @@
 package cli
 
-import "fmt"
+import (
+	"fmt"
+	"magi/app"
+)
 
-type CLI struct{}
+type CLI struct {
+	state *app.State
+}
+
+func NewCLI(state *app.State) *CLI {
+	return &CLI{
+		state: state,
+	}
+}
 
 // signature
 type CommandHandler func(args []string)
