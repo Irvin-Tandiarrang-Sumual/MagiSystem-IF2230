@@ -1,13 +1,7 @@
 package core
 
-type PacketBaseClass struct {
-	// header berbeda tiap turunan
-
-	// payload
-	Data []byte
-
-	// trailer??
-	// informs the dest. that it has reached  the end/ error checking
+type RawPacket struct {
+	Payload []byte
 }
 
 type Packet interface {
@@ -17,15 +11,16 @@ type Packet interface {
 	// Deserialize byte mentah menjadi instance objek paket
 }
 
-func (p *PacketBaseClass) ToBytes() []byte {
+func (p *RawPacket) ToBytes() []byte {
 	// implement nnt
-	return p.Data
+	return p.Payload
 }
 
-func (p *PacketBaseClass) FromBytes(data []byte) error {
+func (p *RawPacket) FromBytes(data []byte) error {
 	// hm
-	p.Data = make([]byte, len(data))
-	copy(p.Data,data)
-	
+	p.Payload = make([]byte, len(data))
+	copy(p.Payload, data)
 	return nil
 }
+
+var _ Packet = (*RawPacket)(nil)
