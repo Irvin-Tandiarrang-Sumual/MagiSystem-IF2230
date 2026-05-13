@@ -13,6 +13,15 @@ type Switch struct {
 	// lanjutin sendiri
 }
 
+func NewSwitch(name string) *Switch {
+	s := &Switch{
+		BaseNode:   *core.NewBaseNode(name),
+		MacTable:   make(map[string]int),
+		VlanConfig: make(map[int]VlanConfig),
+	}
+	return s
+}
+
 // wajib di-implement
 func (s *Switch) HandleReceive(rawBytes []byte) {
 	// 1. Parse EthernetFrame. 2. Update MAC Table. 3. Forward atau Flood
