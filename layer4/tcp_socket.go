@@ -1,17 +1,19 @@
 package layer4
 
-import {
-    "magi/core"
-}
-
 type TCPSocket struct {
-    core.PacketBaseClass
-	SrcPort     uint16
-    DestPort     uint16
-    Length		 uint16
-    Checksum    uint16
+	state      string //  "CLOSED"; // LISTEN, SYN_SENT, SYN_RCVD, ESTABLISHED, FIN_WAIT...
+	localIP    string
+	localPort  uint16
+	remoteIP   string
+	remotePort uint16
+
+	seqNum      uint32
+	expectedAck uint32
+
+	receiveBuffer []uint8
 }
 
-func (e *TCPSocket) handleIncomingSegment(){
-
+func (e *TCPSocket) handleIncomingSegment(segment *TCPSegment) {
+	// Implementasi logika State Machine yang masif berada di sini
+	// Mengubah status socket berdasarkan kombinasi segment.flags dan state saat ini
 }
