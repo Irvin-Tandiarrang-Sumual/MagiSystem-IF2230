@@ -13,3 +13,13 @@ func (r *Router) RoutePacket(inInterface *core.Interface, packet IPPacket) {
 	// 2. Longest Prefix Match mencari rute di RoutingTable
 	// 3. Resolusi MAC next_hop via ARP Cache. 4. Enkapsulasi ke Frame & Kirim
 }
+
+func (r *Router) HandleReceive(rawBytes []byte) {
+	// hm
+}
+
+func (r *Router) GetType() string {
+	return "router"
+}
+
+var _ core.Node = (*Router)(nil)
