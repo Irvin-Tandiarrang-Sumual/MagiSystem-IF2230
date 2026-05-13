@@ -1,8 +1,13 @@
-/* 
-	Note: 
-	sebaiknya layer7 diselesaikan apabila layer2 - layer4 selesai, karena sangat bergantung
+/*
+Note:
+sebaiknya layer7 diselesaikan apabila layer2 - layer4 selesai, karena sangat bergantung
 */
 package layer7
+
+import (
+	"magi/layer2"
+	"magi/layer4"
+)
 
 type AddressFamily int
 type SocketType int
@@ -17,47 +22,46 @@ const (
 )
 
 type MagiSocket struct {
-	node 		*Host
+	node *layer2.Host
 
-	family 		AddressFamily
-	typeSocket  SocketType
+	family     AddressFamily
+	typeSocket SocketType
 
-	tcp 		*layer4.TCPSocket
-	udp 		*layer4.UDPSocket
+	tcp *layer4.TCPSocket
+	udp *layer4.UDPSocket
 }
 
 // Konstruktor
-func newSocket(node *Host, family AddressFamily, typeSocket SocketType) *MagiSocket {
+func newSocket(node *layer2.Host, family AddressFamily, typeSocket SocketType) *MagiSocket {
+	return nil
 
 }
-
 
 // Kelas fungsi
-func (e *MagiSocket) bind(){
+func (e *MagiSocket) bind() {
 
 }
 
-func (e *MagiSocket) listen(){
+func (e *MagiSocket) listen() {
 
 }
 
-func (e *MagiSocket) accept(){
+func (e *MagiSocket) accept() {
 
 }
 
-func (e *MagiSocket) connect(){
+func (e *MagiSocket) connect() {
 
 }
 
-func (e *MagiSocket) send(){
+func (e *MagiSocket) send() {
 
 }
 
-func (e *MagiSocket) recv(){
+func (e *MagiSocket) recv() {
 
 }
 
-func (e *MagiSocket) close(){
+func (e *MagiSocket) close() {
 
 }
-
