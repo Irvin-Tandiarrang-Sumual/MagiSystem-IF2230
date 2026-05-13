@@ -43,14 +43,6 @@ func (s *State) Topology() string {
 	return "ini topopopopolololology"
 }
 
-func (s *State) Save(fileName string) string {
-	return "aku mau save aku mau save"
-}
-
-func (s *State) Load(fileName string) string {
-	return "aku mau save aku mau save"
-}
-
 func (s *State) Quit() string {
 	return "yey quit"
 }
