@@ -26,3 +26,9 @@ func (s *State) AddNewNode(n core.Node) bool {
 		return true
 	}
 }
+
+func (s *State) AddNewLink(l core.Link) bool {
+	// perlu pengecekan
+	s.Links = append(s.Links, l)
+	return true
+}
