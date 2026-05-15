@@ -6,30 +6,30 @@ BaseNode perannya cuma ngebantu simpan data
 */
 type Node interface {
 	HandleReceive(rawBytes []byte)
-	GetInterfaceByPortNumber(portNumber int) *Interface
-	GetAllInterfaces() map[int]*Interface
+	GetInterfaceByPortNumber(portNumber int) Interface
+	GetAllInterfaces() map[int]Interface
 	GetType() string
-	GetName() string // Ngikut buat best practice aja
+	GetName() string
 }
 
 type BaseNode struct {
 	Name       string
-	Interfaces map[int]*Interface //  Memetakan port_number -> Interface object
+	Interfaces map[int]Interface //  Memetakan port_number -> Interface object
 }
 
 func NewBaseNode(name string) *BaseNode {
 	n := &BaseNode{
 		Name:       name,
-		Interfaces: make(map[int]*Interface),
+		Interfaces: make(map[int]Interface),
 	}
 	return n
 }
 
-func (n *BaseNode) GetInterfaceByPortNumber(portNumber int) *Interface {
+func (n *BaseNode) GetInterfaceByPortNumber(portNumber int) Interface {
 	return n.Interfaces[portNumber]
 }
 
-func (n *BaseNode) GetAllInterfaces() map[int]*Interface {
+func (n *BaseNode) GetAllInterfaces() map[int]Interface {
 	return n.Interfaces
 }
 
