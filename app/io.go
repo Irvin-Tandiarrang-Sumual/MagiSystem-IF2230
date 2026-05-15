@@ -5,6 +5,8 @@ import (
 	"magi/dto"
 	"magi/errs"
 	"magi/mapper"
+	"magi/layer2"
+	"magi/layer3"
 	"os"
 )
 
@@ -112,7 +114,7 @@ func (s *State) loadRoutersHelper(routers []dto.RouterDTO) error {
 
 func (s *State) loadLinksHelper(links []dto.LinkDTO) error {
 	for _, l := range links {
-		if !s.AddNewLink(*mapper.ToLink(&l, s.Nodes)) {
+		if !s.AddNewLink(mapper.ToLink(&l, s.Nodes)) {
 			return nil // tar adjust
 		}
 	}

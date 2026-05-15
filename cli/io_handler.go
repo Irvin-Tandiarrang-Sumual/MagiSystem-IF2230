@@ -1,10 +1,24 @@
 package cli
 
+import (
+	"fmt"
+)
+
 /*
 save [filename]
 Menyimpan status topologi saat ini menjadi file berformat .json.
 */
 func (c *CLI) HandleSave(args []string) {
+	if len(args) < 1 {
+		fmt.Println("[Error] Penggunaan: save <filename>")
+		return
+	}
+	err := c.state.Save(args[0])
+	if err != nil {
+		fmt.Printf("[Error] Gagal menyimpan file: %v\n", err)
+	} else {
+		fmt.Printf("[System] Topologi berhasil disimpan ke %s\n", args[0])
+	}
 }
 
 /*

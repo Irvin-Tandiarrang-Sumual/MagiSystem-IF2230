@@ -69,7 +69,7 @@ func (c *CLI) HandleLink(args []string) {
 	}
 
 	newLink := core.NewLink(ifaceA, ifaceB, delay)
-	c.state.AddLink(newLink)
+	c.state.AddNewLink(newLink)
 
 	fmt.Printf("[System] Berhasil menyambungkan %s ke %s (Delay: %dms)\n", args[0], args[1], delay)
 }
