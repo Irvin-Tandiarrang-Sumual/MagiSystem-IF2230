@@ -1,5 +1,7 @@
 package cli
 
+import "fmt"
+
 /*
 create <host|router|switch> <name>
 Membuat instance entitas device baru ke dalam arena simulasi.
@@ -27,6 +29,7 @@ Mencetak deskripsi singkat layout topologi jaringan aktif ke layar terminal.
 */
 func (c *CLI) HandleTopology(args []string) {
 	// ga perlu args, cuma biar konsisten sajah :v
+	fmt.Println(c.state.Topology())
 }
 
 /*

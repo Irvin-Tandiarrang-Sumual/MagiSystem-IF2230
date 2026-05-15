@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"magi/core"
 	"magi/errs"
 	"magi/layer2"
@@ -39,8 +40,89 @@ func (s *State) Unlink(device1 string, device2 string) string {
 	return "dont let him unlink :(!"
 }
 
+/*
+MASIH DUMMUY
+*/
 func (s *State) Topology() string {
-	return "ini topopopopolololology"
+	var sb strings.Builder
+
+	sb.WriteString("==================================================\n")
+	sb.WriteString("               TOPOLOGI SIMULASI JARINGAN         \n")
+	sb.WriteString("==================================================\n")
+
+	// 1. ITERASI DAFTAR NODES
+	sb.WriteString(fmt.Sprintf("\n--- [ DAFTAR NODES: %d Perangkat ] ---\n", len(s.Nodes)))
+	for name, node := range s.Nodes {
+		var nodeType string
+		var extraInfo string
+		var interfaces map[int]core.Interface
+
+		// Lakukan Type Assertion untuk membaca data spesifik per turunan node
+		switch v := node.(type) {
+		case *layer2.Switch:
+			nodeType = "SWITCH"
+			extraInfo = fmt.Sprintf("Total Port: %d, MAC Table Entries: %d", v.NumPorts, len(v.MacTable))
+			interfaces = v.GetAllInterfaces() // Mengambil map interface dari BaseNode yang di-embed
+		case *layer2.Host:
+			nodeType = "HOST/PC"
+			extraInfo = fmt.Sprintf("IP Address: %s", v.GetName())
+			interfaces = v.Interfaces
+		case *layer3.Router:
+			nodeType = "ROUTER"
+			extraInfo = fmt.Sprintf("Routing Rules: %d", len(v.RoutingTable))
+			interfaces = v.Interfaces
+		default:
+			nodeType = "UNKNOWN NODE"
+		}
+
+		// Cetak baris informasi utama perangkat
+		sb.WriteString(fmt.Sprintf("[%s] %s (%s)\n", nodeType, name, extraInfo))
+
+		// Cetak status port/interface di bawah perangkat tersebut
+		if interfaces != nil {
+			for portNum, iface := range interfaces {
+				status := "Disconnected"
+				if iface.GetLink() != nil {
+					status = "Connected"
+				}
+				if l3, ok := iface.(*core.L3Interface); ok {
+					// Jika OK, berarti ini L3 (Host/Router) dan punya field MacAddress
+					sb.WriteString(fmt.Sprintf("  ├── Port %d: %s [%s]\n", portNum, l3.MacAddress, status))
+				} else {
+					// Jika tidak, berarti ini L2 (Switch Port) yang tidak punya MAC Address sendiri
+					sb.WriteString(fmt.Sprintf("  ├── Port %d: - [%s]\n", portNum, status))
+				}
+			}
+		}
+	}
+
+	// 2. ITERASI DAFTAR LINKS
+	sb.WriteString(fmt.Sprintf("\n--- [ DAFTAR LINKS: %d Kabel Terpasang ] ---\n", len(s.Links)))
+	if len(s.Links) == 0 {
+		sb.WriteString("(Belum ada kabel yang terhubung antar perangkat)\n")
+	} else {
+		for i, link := range s.Links {
+			nodeAName := "Unknown"
+			nodeBName := "Unknown"
+
+			// Ambil nama node pengirim & penerima via interface Node
+			if link.InterfaceA != nil && link.InterfaceA.GetNode() != nil {
+				nodeAName = link.InterfaceA.GetNode().GetName()
+			}
+			if link.InterfaceB != nil && link.InterfaceB.GetNode() != nil {
+				nodeBName = link.InterfaceB.GetNode().GetName()
+			}
+
+			sb.WriteString(fmt.Sprintf("Link #%d: [%s:Port %d] <============> [%s:Port %d]\n",
+				i+1,
+				nodeAName, link.InterfaceA.GetPortNumber(),
+				nodeBName, link.InterfaceB.GetPortNumber(),
+			))
+		}
+	}
+	sb.WriteString("\n==================================================\n")
+
+	return sb.String()
 }
 
 func (s *State) Quit() string {
