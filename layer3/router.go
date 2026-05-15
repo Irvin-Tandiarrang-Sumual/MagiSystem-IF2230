@@ -16,7 +16,7 @@ func NewRouter(name string) *Router {
 	}
 	return r
 }
-func (r *Router) RoutePacket(inInterface *core.Interface, packet IPPacket) {
+func (r *Router) RoutePacket(inInterface core.Interface, packet IPPacket) {
 	// 1. Decrement TTL & Recalculate Checksum
 	// 2. Longest Prefix Match mencari rute di RoutingTable
 	// 3. Resolusi MAC next_hop via ARP Cache. 4. Enkapsulasi ke Frame & Kirim
