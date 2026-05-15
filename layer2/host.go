@@ -1,6 +1,8 @@
 package layer2
 
-import "magi/core"
+import (
+	"magi/core"
+)
 
 type Host struct {
 	*core.BaseNode

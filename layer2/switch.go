@@ -7,15 +7,16 @@ NOTES: semua method yg ada di interface `Node` dan ga ada di `BaseNode`
 harus di implement supaya dia bisa dianggap sebagai `Node`
 */
 type Switch struct {
-	core.BaseNode // mastiin dia punya attribute sm method BaseNode
+	*core.BaseNode // mastiin dia punya attribute sm method BaseNode
 	MacTable      map[string]int
 	VlanConfig    map[int]VlanConfig
 	// lanjutin sendiri
+	NumPorts int // perlu juga kali (di config si kepake dan artinya waktu mau save bakal perlu :/)
 }
 
 func NewSwitch(name string) *Switch {
 	s := &Switch{
-		BaseNode:   *core.NewBaseNode(name),
+		BaseNode:   core.NewBaseNode(name),
 		MacTable:   make(map[string]int),
 		VlanConfig: make(map[int]VlanConfig),
 	}

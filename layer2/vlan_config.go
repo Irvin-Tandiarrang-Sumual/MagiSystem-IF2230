@@ -3,4 +3,6 @@
 package layer2
 
 type VlanConfig struct {
+	Mode   string
+	VlanID int
 }
