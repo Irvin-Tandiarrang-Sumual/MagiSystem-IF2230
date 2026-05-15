@@ -8,8 +8,41 @@ import (
 	"os"
 )
 
-func (s *State) Save(fileName string) string {
-	return "aku mau save aku mau save"
+func (s *State) Save(fileName string) error {
+	topology := dto.TopologyDTO{
+		Hosts:    []dto.HostDTO{},
+		Switches: []dto.SwitchDTO{},
+		Routers:  []dto.RouterDTO{},
+		Links:    []dto.LinkDTO{},
+	}
+
+	// Mapping all Node to DTO
+	for _, node := range s.Nodes {
+		switch v := node.(type) {
+		case *layer2.Host:
+			topology.Hosts = append(topology.Hosts, *mapper.ToHostDTO(v))
+		case *layer2.Switch:
+			topology.Switches = append(topology.Switches, *mapper.ToSwitchDTO(v))
+		case *layer3.Router:
+			topology.Routers = append(topology.Routers, *mapper.ToRouterDTO(v))
+		}
+	}
+
+	// Mapping all Link to DTO
+	for _, link := range s.Links {
+		linkDTO := mapper.ToLinkDTO(link)
+		if linkDTO != nil {
+			topology.Links = append(topology.Links, *linkDTO)
+		}
+	}
+
+	// Convert to JSON
+	data, err := json.MarshalIndent(topology, "", "    ")
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(fileName, data, 0644)
 }
 
 func (s *State) Load(fileName string) error {
