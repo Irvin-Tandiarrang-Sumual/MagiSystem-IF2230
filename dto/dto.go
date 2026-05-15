@@ -17,28 +17,28 @@ type HostDTO struct {
 }
 
 type SwitchDTO struct {
-	Name     string    `json:"name"`
-	NumPorts int       `json:"num_ports"`
-	Vlans    []VlanDTO `json:"vlans"`
+	Name     string          `json:"name"`
+	NumPorts int             `json:"num_ports"`
+	Vlans    []VlanConfigDTO `json:"vlans"`
 }
 
-type VlanDTO struct {
+type VlanConfigDTO struct {
 	Port   int    `json:"port"`
 	Mode   string `json:"mode"`
 	VlanID int    `json:"vlan_id,omitempty"` // opsional (tolong cek lg)
 }
 type RouterDTO struct {
-	Name          string            `json:"name"`
-	Interfaces    []InterfaceDTO    `json:"interfaces"`
-	RoutingTables []RoutingTableDTO `json:"routing_table"`
+	Name         string                 `json:"name"`
+	Interfaces   []L3InterfaceDTO       `json:"interfaces"`
+	RoutingTable []RoutingTableEntryDTO `json:"routing_table"`
 }
 
-type InterfaceDTO struct {
+type L3InterfaceDTO struct {
 	Port      int    `json:"port"`
 	IpAddress string `json:"ip_address"`
 }
 
-type RoutingTableDTO struct {
+type RoutingTableEntryDTO struct {
 	Destination string `json:"destination"`
 	NextHop     string `json:"next_hop,omitempty"`
 	Interface   int    `json:"interface"`
