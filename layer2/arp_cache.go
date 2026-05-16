@@ -1,3 +1,5 @@
+// NOTE: This file haven't been tested.
+
 package layer2
 
 // To store mapping from IP to MAC and backwards.
