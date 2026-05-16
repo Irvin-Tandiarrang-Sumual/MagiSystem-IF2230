@@ -71,11 +71,9 @@ func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
 	}
 }
 
-func (h *Host) HandleReceive(rawBytes []byte) {
-
-	// TO DO: Hi Irvin, for now, I am still reading on this.
-	iface := h.getInterface(1)
-	if iface == nil {
+func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
+	iface, ok := inIface.(*core.L3Interface)
+	if !ok {
 		return
 	}
 
