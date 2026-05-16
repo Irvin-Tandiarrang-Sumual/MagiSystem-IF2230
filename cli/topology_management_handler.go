@@ -2,9 +2,7 @@ package cli
 
 import (
 	"fmt"
-	"magi/core"
 	"strconv"
-	"strings"
 )
 
 /*
