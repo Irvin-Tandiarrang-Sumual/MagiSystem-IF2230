@@ -2,9 +2,9 @@ package cli
 
 import (
 	"fmt"
-	"sort"
 	"magi/layer2"
 	"magi/layer3"
+	"sort"
 )
 
 /*
