@@ -32,12 +32,60 @@ func (s *State) Create(nodeType string, name string) error {
 	return errs.NodeAlreadyExists
 }
 
-func (s *State) Link(device1 string, device2 string) string {
-	return "let him link!"
+func (s *State) Link(endPointA string, endPointB string, delay int) error {
+	nodeAName, portA := utils.ParseEndpointString(endPointA)
+	nodeBName, portB := utils.ParseEndpointString(endPointB)
+
+	nodeA := s.GetNode(nodeAName)
+	nodeB := s.GetNode(nodeBName)
+
+	if nodeA == nil || nodeB == nil {
+		return errs.ErrNodeNotFound
+	}
+
+	ifaceA := nodeA.GetInterfaceByPortNumber(portA)
+	ifaceB := nodeB.GetInterfaceByPortNumber(portB)
+
+	if ifaceA == nil || ifaceB == nil {
+		return errs.ErrInterfaceNotFound
+	}
+
+	if ifaceA.GetLink() != nil || ifaceB.GetLink() != nil {
+		return errs.ErrPortOccupied
+	}
+
+	newLink := core.NewLink(ifaceA, ifaceB, delay)
+	s.AddNewLink(newLink)
+	return nil
 }
 
-func (s *State) Unlink(device1 string, device2 string) string {
-	return "dont let him unlink :(!"
+func (s *State) Unlink(endPointA string, endPointB string) error {
+	nodeAName, portA := utils.ParseEndpointString(endPointA)
+	nodeBName, portB := utils.ParseEndpointString(endPointB)
+
+	nodeA := s.GetNode(nodeAName)
+	nodeB := s.GetNode(nodeBName)
+	if nodeA == nil || nodeB == nil {
+		return errs.ErrNodeNotFound
+	}
+
+	ifaceA := nodeA.GetInterfaceByPortNumber(portA)
+	ifaceB := nodeB.GetInterfaceByPortNumber(portB)
+	if ifaceA == nil || ifaceB == nil {
+		return errs.ErrInterfaceNotFound
+	}
+
+	linkA := ifaceA.GetLink()
+	linkB := ifaceB.GetLink()
+	if linkA == nil || linkB == nil || linkA != linkB {
+		return errs.ErrLinkNotFound
+	}
+
+	ifaceA.SetLink(nil)
+	ifaceB.SetLink(nil)
+	s.RemoveLink(linkA)
+
+	return nil
 }
 
 /*
