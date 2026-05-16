@@ -35,13 +35,13 @@ func (c *CLI) Run() {
 		}
 
 		line := scanner.Text()
-		trimmedLine := strings.ToLower(strings.TrimSpace(line))
+		trimmedLine := strings.TrimSpace(line)
 
 		if trimmedLine == "" {
 			continue
 		}
 
-		if trimmedLine == "exit" || trimmedLine == "quit" {
+		if strings.EqualFold(trimmedLine, "exit") || strings.EqualFold(trimmedLine, "quit") {
 			fmt.Println("Goodbye!")
 			break
 		}
@@ -84,11 +84,22 @@ func (c *CLI) ExecuteCommand(line string) {
 		return
 	}
 
-	cmd := fields[0]
 	handlerMap := c.GetCommands()
+
+	cmd := strings.ToLower(fields[0])
 	if handler, ok := handlerMap[cmd]; ok {
 		handler(fields[1:])
-	} else {
-		fmt.Printf("[Error] Unknown command: %s\n", cmd)
+		return
 	}
+
+	if len(fields) >= 2 {
+		cmd = strings.ToLower(fields[1])
+		if handler, ok := handlerMap[cmd]; ok {
+			args := append([]string{fields[0]}, fields[2:]...)
+			handler(args)
+			return
+		}
+	}
+
+	fmt.Printf("[Error] Unknown command: %s\n", fields[0])
 }
