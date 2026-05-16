@@ -1,22 +1,71 @@
+// NOTE: This file haven't been tested.
+
 package layer2
 
-import "magi/core"
+import (
+	"encoding/binary"
+	"magi/core"
+)
+
+/*
+	For short, EthernetFrame is used for physical sending, converts from ARP to this.
+	Header Ethernet II Frame: (NB: I am not sure whether or not we will use the extended ver.)
+	- DA 6 bytes
+	- SA 6 bytes
+	- Type 2 bytes
+
+	There are DSAP, SSAP, Ctrl, and FCS not implemented for this project.
+*/
+
+const (
+	EtherTypeIPv4 = 0x0800
+	EtherTypeARP  = 0x0806
+)
 
 type EthernetFrame struct {
 	DstMac    string
 	SrcMac    string
-	EtherType int // 0x0800 (IPv4), 0x0806 (ARP)
+	EtherType uint16 // 0x0800 (IPv4), 0x0806 (ARP)
 	VlanId    int
 	Payload   []byte
 }
 
 func (e *EthernetFrame) ToBytes() []byte {
-	// implement
-	return nil
+	// TO DO Parse MAC
+	dstMac, _ := MacStringToBytes(e.DstMac)
+	srcMac, _ := MacStringToBytes(e.SrcMac)
+
+	// make(a,b) : konstruktor array dengan b panjang
+	frame := make([]byte, 14+len(e.Payload))
+
+	// Copy based on 14 bytes format headar
+	copy(frame[0:6], dstMac)
+	copy(frame[6:12], srcMac)
+
+	// EtherType
+	binary.BigEndian.PutUint16(
+		frame[12:14],
+		e.EtherType,
+	)
+
+	// Payload
+	copy(frame[14:], e.Payload)
+
+	return frame
 }
 
 func (e *EthernetFrame) FromBytes(data []byte) error {
 	// hm
+	e.DstMac = MacBytesToString(data[0:6])
+	e.SrcMac = MacBytesToString(data[6:12])
+
+	e.EtherType = binary.BigEndian.Uint16(
+		data[12:14],
+	)
+
+	e.Payload = make([]byte, len(data[14:]))
+	copy(e.Payload, data[14:])
+
 	return nil
 }
 
