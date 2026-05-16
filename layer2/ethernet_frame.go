@@ -1,3 +1,5 @@
+// NOTE: This file haven't been tested.
+
 package layer2
 
 import (
@@ -14,6 +16,11 @@ import (
 
 	There are DSAP, SSAP, Ctrl, and FCS not implemented for this project.
 */
+
+const (
+	EtherTypeIPv4 = 0x0800
+	EtherTypeARP  = 0x0806
+)
 
 type EthernetFrame struct {
 	DstMac    string
