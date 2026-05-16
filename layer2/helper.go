@@ -75,7 +75,5 @@ func IPv4StringToBytes(ip string) ([]byte, error) {
 }
 
 func IPv4BytesToString(ip []byte) string {
-	parts := make([]string, 6)
-
-	return fmt.Sprintf("%d.%d.%d.%d", parts[0], parts[1], parts[2], parts[3])
+	return fmt.Sprintf("%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3])
 }
