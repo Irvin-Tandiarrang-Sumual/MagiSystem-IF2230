@@ -1,3 +1,5 @@
+// NOTE: This file haven't been tested.
+
 package layer2
 
 import (
@@ -12,6 +14,11 @@ Structure Data for ARPMessage:
 - IPaddr: 4 bytes
 - MAC: 6 bytes
 */
+
+const (
+	ARPRequest = 1
+	ARPReply   = 2
+)
 
 type ARPMessage struct {
 	opcode    uint16 // 1 : request, 2 : reply
