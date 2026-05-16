@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"magi/core"
+	"magi/utils"
 )
 
 /*
@@ -34,10 +35,10 @@ func (a *ARPMessage) ToBytes() []byte {
 	data := make([]byte, 22)
 	binary.BigEndian.PutUint16(data[0:2], a.opcode)
 
-	sMac, err1 := MacStringToBytes(a.senderMac)
-	tMac, err2 := MacStringToBytes(a.targetMac)
-	sIP, err3 := IPv4StringToBytes(a.senderIp)
-	tIP, err4 := IPv4StringToBytes(a.targetIp)
+	sMac, err1 := utils.MacStringToBytes(a.senderMac)
+	tMac, err2 := utils.MacStringToBytes(a.targetMac)
+	sIP, err3 := utils.IPv4StringToBytes(a.senderIp)
+	tIP, err4 := utils.IPv4StringToBytes(a.targetIp)
 
 	if err1 != nil {
 		fmt.Print("senderMac not valid")
@@ -79,16 +80,16 @@ func (a *ARPMessage) FromBytes(data []byte) error {
 	a.opcode = binary.BigEndian.Uint16(data[0:2])
 
 	// Sender MAC
-	a.senderMac = MacBytesToString(data[2:8])
+	a.senderMac = utils.MacBytesToString(data[2:8])
 
 	// Sender IP
-	a.senderIp = IPv4BytesToString(data[8:12])
+	a.senderIp = utils.IPv4BytesToString(data[8:12])
 
 	// Target MAC
-	a.targetMac = MacBytesToString(data[12:18])
+	a.targetMac = utils.MacBytesToString(data[12:18])
 
 	// Target IP
-	a.targetIp = IPv4BytesToString(data[18:22])
+	a.targetIp = utils.IPv4BytesToString(data[18:22])
 
 	return nil
 }

@@ -5,6 +5,7 @@ package layer2
 import (
 	"encoding/binary"
 	"magi/core"
+	"magi/utils"
 )
 
 /*
@@ -36,8 +37,8 @@ type EthernetFrame struct {
 
 func (e *EthernetFrame) ToBytes() []byte {
 	// TO DO Parse MAC
-	dstMac, _ := MacStringToBytes(e.DstMac)
-	srcMac, _ := MacStringToBytes(e.SrcMac)
+	dstMac, _ := utils.MacStringToBytes(e.DstMac)
+	srcMac, _ := utils.MacStringToBytes(e.SrcMac)
 	if e.VlanId != 0 {
 		frame := make([]byte, 18+len(e.Payload))
 		copy(frame[0:6], dstMac)
@@ -52,7 +53,7 @@ func (e *EthernetFrame) ToBytes() []byte {
 	// Default (no VLAN)
 	frame := make([]byte, 14+len(e.Payload))
 
-	// Copy based on 14 bytes format headar
+	// Copy based on 14 bytes format header
 	copy(frame[0:6], dstMac)
 	copy(frame[6:12], srcMac)
 	binary.BigEndian.PutUint16(frame[12:14], e.EtherType)
@@ -62,8 +63,8 @@ func (e *EthernetFrame) ToBytes() []byte {
 
 func (e *EthernetFrame) FromBytes(data []byte) error {
 	// hm
-	e.DstMac = MacBytesToString(data[0:6])
-	e.SrcMac = MacBytesToString(data[6:12])
+	e.DstMac = utils.MacBytesToString(data[0:6])
+	e.SrcMac = utils.MacBytesToString(data[6:12])
 
 	t := binary.BigEndian.Uint16(data[12:14])
 	if t == EtherTypeVLAN {
