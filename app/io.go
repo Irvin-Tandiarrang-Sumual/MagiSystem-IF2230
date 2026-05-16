@@ -114,8 +114,12 @@ func (s *State) loadRoutersHelper(routers []dto.RouterDTO) error {
 
 func (s *State) loadLinksHelper(links []dto.LinkDTO) error {
 	for _, l := range links {
-		if !s.AddNewLink(mapper.ToLink(&l, s.Nodes)) {
-			return nil // tar adjust
+		link := mapper.ToLink(&l, s.Nodes)
+		if link == nil {
+			return errs.ErrInterfaceNotFound
+		}
+		if !s.AddNewLink(link) {
+			return errs.ErrPortOccupied
 		}
 	}
 	return nil

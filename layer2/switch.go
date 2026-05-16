@@ -15,10 +15,20 @@ type Switch struct {
 }
 
 func NewSwitch(name string) *Switch {
+	// default number of ports when created via CLI
+	defaultPorts := 24
 	s := &Switch{
 		BaseNode:   core.NewBaseNode(name),
 		MacTable:   make(map[string]int),
 		VlanConfig: make(map[int]VlanConfig),
+		NumPorts:   defaultPorts,
+	}
+
+	// initialize interfaces
+	for i := 1; i <= s.NumPorts; i++ {
+		s.BaseNode.Interfaces[i] = &core.L2Interface{
+			BaseInterface: core.NewBaseInterface(s, i),
+		}
 	}
 	return s
 }

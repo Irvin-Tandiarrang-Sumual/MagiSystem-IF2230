@@ -1,7 +1,6 @@
 package mapper
 
 import (
-	"fmt"
 	"magi/core"
 	"magi/dto"
 	"magi/layer2"
@@ -188,14 +187,13 @@ func ToLink(d *dto.LinkDTO, nodes map[string]core.Node) *core.Link {
 
 		node, exists := nodes[nodeName]
 		if !exists {
-			// kalo ga ada artinya something wrong si di topolgynya
-			panic(fmt.Sprintf("node dengan nama %s tidak ditemukan di memori", nodeName))
+			return nil
 		}
 
 		// cari interface-nya ada ga yang dituju (bukan buat baru)
 		targetInterface := node.GetInterfaceByPortNumber(portNumber)
 		if targetInterface == nil {
-			panic(fmt.Sprintf("interface pada port %d di node %s tidak ditemukan", portNumber, nodeName))
+			return nil
 		}
 
 		targetInterface.SetLink(link)

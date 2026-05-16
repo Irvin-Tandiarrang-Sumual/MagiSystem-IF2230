@@ -22,6 +22,10 @@ const (
 	EtherTypeARP  = 0x0806
 )
 
+const (
+	EtherTypeVLAN = 0x8100
+)
+
 type EthernetFrame struct {
 	DstMac    string
 	SrcMac    string
@@ -34,23 +38,25 @@ func (e *EthernetFrame) ToBytes() []byte {
 	// TO DO Parse MAC
 	dstMac, _ := MacStringToBytes(e.DstMac)
 	srcMac, _ := MacStringToBytes(e.SrcMac)
+	if e.VlanId != 0 {
+		frame := make([]byte, 18+len(e.Payload))
+		copy(frame[0:6], dstMac)
+		copy(frame[6:12], srcMac)
+		binary.BigEndian.PutUint16(frame[12:14], EtherTypeVLAN)
+		binary.BigEndian.PutUint16(frame[14:16], uint16(e.VlanId&0x0fff))
+		binary.BigEndian.PutUint16(frame[16:18], e.EtherType)
+		copy(frame[18:], e.Payload)
+		return frame
+	}
 
-	// make(a,b) : konstruktor array dengan b panjang
+	// Default (no VLAN)
 	frame := make([]byte, 14+len(e.Payload))
 
 	// Copy based on 14 bytes format headar
 	copy(frame[0:6], dstMac)
 	copy(frame[6:12], srcMac)
-
-	// EtherType
-	binary.BigEndian.PutUint16(
-		frame[12:14],
-		e.EtherType,
-	)
-
-	// Payload
+	binary.BigEndian.PutUint16(frame[12:14], e.EtherType)
 	copy(frame[14:], e.Payload)
-
 	return frame
 }
 
@@ -59,12 +65,19 @@ func (e *EthernetFrame) FromBytes(data []byte) error {
 	e.DstMac = MacBytesToString(data[0:6])
 	e.SrcMac = MacBytesToString(data[6:12])
 
-	e.EtherType = binary.BigEndian.Uint16(
-		data[12:14],
-	)
-
-	e.Payload = make([]byte, len(data[14:]))
-	copy(e.Payload, data[14:])
+	t := binary.BigEndian.Uint16(data[12:14])
+	if t == EtherTypeVLAN {
+		tci := binary.BigEndian.Uint16(data[14:16])
+		e.VlanId = int(tci & 0x0fff)
+		e.EtherType = binary.BigEndian.Uint16(data[16:18])
+		e.Payload = make([]byte, len(data[18:]))
+		copy(e.Payload, data[18:])
+	} else {
+		e.VlanId = 0
+		e.EtherType = t
+		e.Payload = make([]byte, len(data[14:]))
+		copy(e.Payload, data[14:])
+	}
 
 	return nil
 }
