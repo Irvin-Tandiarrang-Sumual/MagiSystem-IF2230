@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"magi/app"
+	"strings"
 )
 
 type CLI struct {
@@ -51,4 +52,16 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 
 // execute command
 func (c *CLI) ExecuteCommand(line string) {
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return
+	}
+
+	cmd := fields[0]
+	handlerMap := c.GetCommands()
+	if handler, ok := handlerMap[cmd]; ok {
+		handler(fields[1:])
+	} else {
+		fmt.Printf("[Error] Unknown command: %s\n", cmd)
+	}
 }

@@ -35,3 +35,11 @@ func (a *ARPCache) PopQueuedPackets(ip string) [][]byte {
 	delete(a.queue, ip)
 	return packets
 }
+
+func (a *ARPCache) Entries() map[string]string {
+	out := make(map[string]string)
+	for k, v := range a.table {
+		out[k] = v
+	}
+	return out
+}

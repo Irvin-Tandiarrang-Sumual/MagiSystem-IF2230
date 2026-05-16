@@ -4,6 +4,7 @@ package layer2
 
 import (
 	"magi/core"
+	"magi/utils"
 )
 
 const BroadcastMAC = "FF:FF:FF:FF:FF:FF"
@@ -34,6 +35,11 @@ func NewHost(name string) *Host {
 		IpAddress: "",
 		Gateway:   "",
 		ARPCache:  NewARPCache(),
+	}
+	h.Interfaces[1] = &core.L3Interface{
+		BaseInterface: core.NewBaseInterface(h, 1),
+		MacAddress:    utils.GenerateMacAddress(),
+		IpAddress:     h.IpAddress,
 	}
 	return h
 }
@@ -69,6 +75,15 @@ func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
 		iface.Send(frame.ToBytes())
 		return
 	}
+
+	mac, _ := h.ARPCache.Lookup(targetIP)
+	frame := &EthernetFrame{
+		DstMac:    mac,
+		SrcMac:    iface.MacAddress,
+		EtherType: EtherTypeIPv4,
+		Payload:   l3Bytes,
+	}
+	iface.Send(frame.ToBytes())
 }
 
 func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {

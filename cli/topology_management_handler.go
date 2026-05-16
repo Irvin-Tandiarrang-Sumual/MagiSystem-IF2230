@@ -10,6 +10,20 @@ create <host|router|switch> <name>
 Membuat instance entitas device baru ke dalam arena simulasi.
 */
 func (c *CLI) HandleCreate(args []string) {
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan: create <host|router|switch> <name>")
+		return
+	}
+
+	nodeType := args[0]
+	name := args[1]
+
+	err := c.state.Create(nodeType, name)
+	if err != nil {
+		fmt.Printf("[Error] %v\n", err)
+		return
+	}
+	fmt.Printf("[System] Berhasil membuat %s %s\n", nodeType, name)
 }
 
 /*
@@ -31,7 +45,7 @@ func (c *CLI) HandleLink(args []string) {
 
 	err := c.state.Link(args[0], args[1], delay)
 	if err != nil {
-		fmt.Printf("[Error] %v\n", err) 
+		fmt.Printf("[Error] %v\n", err)
 	} else {
 		fmt.Printf("[System] Berhasil menyambungkan %s ke %s (Delay: %dms)\n", args[0], args[1], delay)
 	}
@@ -48,7 +62,7 @@ func (c *CLI) HandleUnlink(args []string) {
 	}
 
 	err := c.state.Unlink(args[0], args[1])
-	
+
 	if err != nil {
 		fmt.Printf("[Error] %v\n", err)
 	} else {

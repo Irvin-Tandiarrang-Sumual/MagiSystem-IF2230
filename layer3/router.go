@@ -22,8 +22,10 @@ func (r *Router) RoutePacket(inInterface core.Interface, packet IPPacket) {
 	// 3. Resolusi MAC next_hop via ARP Cache. 4. Enkapsulasi ke Frame & Kirim
 }
 
-func (r *Router) HandleReceive(rawBytes []byte) {
-	// hm
+func (r *Router) HandleReceive(iface core.Interface, rawBytes []byte) {
+	_ = iface
+	_ = rawBytes
+	return
 }
 
 func (r *Router) GetType() string {

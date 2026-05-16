@@ -21,7 +21,7 @@ func ToHost(h *dto.HostDTO) *layer2.Host {
 		BaseNode:  core.NewBaseNode(h.Name),
 		IpAddress: h.IpAddress,
 		Gateway:   h.DefaultGateway,
-		ARPCache:  nil,
+		ARPCache:  layer2.NewARPCache(),
 	}
 
 	host.Interfaces[1] = &core.L3Interface{
