@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"bufio"
 	"fmt"
 	"magi/app"
+	"os"
 	"strings"
 )
 
@@ -21,7 +23,31 @@ type CommandHandler func(args []string)
 
 // run entry point yg dipanggil
 func (c *CLI) Run() {
-	fmt.Println("Hello, World!")
+	scanner := bufio.NewScanner(os.Stdin)
+
+	fmt.Println("Welcome to Magi CLI. Type 'help' to see all command. Type 'quit' or 'exit' to quit.")
+
+	for {
+		fmt.Print("magi> ")
+
+		if !scanner.Scan() {
+			break
+		}
+
+		line := scanner.Text()
+		trimmedLine := strings.ToLower(strings.TrimSpace(line))
+
+		if trimmedLine == "" {
+			continue
+		}
+
+		if trimmedLine == "exit" || trimmedLine == "quit" {
+			fmt.Println("Goodbye!")
+			break
+		}
+
+		c.ExecuteCommand(trimmedLine)
+	}
 }
 
 // mapping command X bakal ngaktifin yg mana
