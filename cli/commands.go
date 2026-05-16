@@ -73,6 +73,7 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"load":     c.HandleLoad,
 		// additional
 		// help
+		"help": c.HandleHelp,
 	}
 }
 
