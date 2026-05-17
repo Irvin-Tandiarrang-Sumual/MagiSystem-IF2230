@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"bufio"
 	"fmt"
 	"magi/app"
+	"os"
+	"strings"
 )
 
 type CLI struct {
@@ -20,7 +23,31 @@ type CommandHandler func(args []string)
 
 // run entry point yg dipanggil
 func (c *CLI) Run() {
-	fmt.Println("Hello, World!")
+	scanner := bufio.NewScanner(os.Stdin)
+
+	fmt.Println("Welcome to Magi CLI. Type 'help' to see all command. Type 'quit' or 'exit' to quit.")
+
+	for {
+		fmt.Print("magi> ")
+
+		if !scanner.Scan() {
+			break
+		}
+
+		line := scanner.Text()
+		trimmedLine := strings.TrimSpace(line)
+
+		if trimmedLine == "" {
+			continue
+		}
+
+		if strings.EqualFold(trimmedLine, "exit") || strings.EqualFold(trimmedLine, "quit") {
+			fmt.Println("Goodbye!")
+			break
+		}
+
+		c.ExecuteCommand(trimmedLine)
+	}
 }
 
 // mapping command X bakal ngaktifin yg mana
@@ -45,10 +72,36 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"save":     c.HandleSave,
 		"load":     c.HandleLoad,
 		// additional
+		"addnewinterface": c.HandleAddNewInterface,
+		"showdevice": c.HandleShowDevice,
 		// help
+		"help": c.HandleHelp,
 	}
 }
 
 // execute command
 func (c *CLI) ExecuteCommand(line string) {
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return
+	}
+
+	handlerMap := c.GetCommands()
+
+	cmd := strings.ToLower(fields[0])
+	if handler, ok := handlerMap[cmd]; ok {
+		handler(fields[1:])
+		return
+	}
+
+	if len(fields) >= 2 {
+		cmd = strings.ToLower(fields[1])
+		if handler, ok := handlerMap[cmd]; ok {
+			args := append([]string{fields[0]}, fields[2:]...)
+			handler(args)
+			return
+		}
+	}
+
+	fmt.Printf("[Error] Unknown command: %s\n", fields[0])
 }

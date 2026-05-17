@@ -3,6 +3,7 @@ package utils
 import (
 	"fmt"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 )
 
@@ -28,4 +29,38 @@ func GenerateMacAddress() string {
 			return mac
 		}
 	}
+}
+
+func MacStringToBytes(mac string) ([]byte, error) {
+	// Change into arrays
+	parts := strings.Split(mac, ":")
+
+	if len(parts) != 6 {
+		return nil, fmt.Errorf("This is not MAC")
+	}
+
+	// Initialize array
+	macR := make([]byte, 6)
+	for i, p := range parts {
+
+		value, err := strconv.ParseUint(p, 16, 8)
+
+		if err != nil {
+			return nil, err
+		}
+
+		macR[i] = byte(value)
+	}
+
+	return macR, nil
+}
+
+func MacBytesToString(mac []byte) string {
+	parts := make([]string, 6)
+
+	for i, b := range mac {
+		parts[i] = fmt.Sprintf("%02X", b)
+	}
+
+	return strings.Join(parts, ":")
 }

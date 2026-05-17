@@ -33,7 +33,7 @@ func (i *BaseInterface) Send(rawBytes []byte) {
 
 func (i *BaseInterface) Receive(rawBytes []byte) {
 	// Diteruskan ke Node induk untuk di-unpack dari Layer 1 ke Layer 2
-	i.Node.HandleReceive(rawBytes)
+	i.Node.HandleReceive(i, rawBytes)
 }
 
 // Getter setter

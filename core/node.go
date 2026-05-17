@@ -5,7 +5,7 @@ BaseNode bukan Node karena ada method yg ga di-implement
 BaseNode perannya cuma ngebantu simpan data
 */
 type Node interface {
-	HandleReceive(rawBytes []byte)
+	HandleReceive(iface Interface, rawBytes []byte)
 	GetInterfaceByPortNumber(portNumber int) Interface
 	GetAllInterfaces() map[int]Interface
 	GetType() string

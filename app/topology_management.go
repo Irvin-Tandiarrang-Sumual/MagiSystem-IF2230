@@ -6,7 +6,9 @@ import (
 	"magi/errs"
 	"magi/layer2"
 	"magi/layer3"
+	"magi/utils"
 	"strings"
+	"sort"
 )
 
 func (s *State) Create(nodeType string, name string) error {
@@ -32,12 +34,60 @@ func (s *State) Create(nodeType string, name string) error {
 	return errs.NodeAlreadyExists
 }
 
-func (s *State) Link(device1 string, device2 string) string {
-	return "let him link!"
+func (s *State) Link(endPointA string, endPointB string, delay int) error {
+	nodeAName, portA := utils.ParseEndpointString(endPointA)
+	nodeBName, portB := utils.ParseEndpointString(endPointB)
+
+	nodeA := s.GetNode(nodeAName)
+	nodeB := s.GetNode(nodeBName)
+
+	if nodeA == nil || nodeB == nil {
+		return errs.ErrNodeNotFound
+	}
+
+	ifaceA := nodeA.GetInterfaceByPortNumber(portA)
+	ifaceB := nodeB.GetInterfaceByPortNumber(portB)
+
+	if ifaceA == nil || ifaceB == nil {
+		return errs.ErrInterfaceNotFound
+	}
+
+	if ifaceA.GetLink() != nil || ifaceB.GetLink() != nil {
+		return errs.ErrPortOccupied
+	}
+
+	newLink := core.NewLink(ifaceA, ifaceB, delay)
+	s.AddNewLink(newLink)
+	return nil
 }
 
-func (s *State) Unlink(device1 string, device2 string) string {
-	return "dont let him unlink :(!"
+func (s *State) Unlink(endPointA string, endPointB string) error {
+	nodeAName, portA := utils.ParseEndpointString(endPointA)
+	nodeBName, portB := utils.ParseEndpointString(endPointB)
+
+	nodeA := s.GetNode(nodeAName)
+	nodeB := s.GetNode(nodeBName)
+	if nodeA == nil || nodeB == nil {
+		return errs.ErrNodeNotFound
+	}
+
+	ifaceA := nodeA.GetInterfaceByPortNumber(portA)
+	ifaceB := nodeB.GetInterfaceByPortNumber(portB)
+	if ifaceA == nil || ifaceB == nil {
+		return errs.ErrInterfaceNotFound
+	}
+
+	linkA := ifaceA.GetLink()
+	linkB := ifaceB.GetLink()
+	if linkA == nil || linkB == nil || linkA != linkB {
+		return errs.ErrLinkNotFound
+	}
+
+	ifaceA.SetLink(nil)
+	ifaceB.SetLink(nil)
+	s.RemoveLink(linkA)
+
+	return nil
 }
 
 /*
@@ -79,18 +129,35 @@ func (s *State) Topology() string {
 		sb.WriteString(fmt.Sprintf("[%s] %s (%s)\n", nodeType, name, extraInfo))
 
 		// Cetak status port/interface di bawah perangkat tersebut
-		if interfaces != nil {
-			for portNum, iface := range interfaces {
+		if interfaces != nil && len(interfaces) > 0 {
+			// Ekstrak nomor port
+			var ports []int
+			for portNum := range interfaces {
+				ports = append(ports, portNum)
+			}
+
+			// I love sorting
+			sort.Ints(ports)
+
+			for i, portNum := range ports {
+				iface := interfaces[portNum]
 				status := "Disconnected"
 				if iface.GetLink() != nil {
 					status = "Connected"
 				}
+
+				// Just for the aesthetic
+				branchChar := "├──"
+				if i == len(ports)-1 {
+					branchChar = "└──"
+				}
+
 				if l3, ok := iface.(*core.L3Interface); ok {
 					// Jika OK, berarti ini L3 (Host/Router) dan punya field MacAddress
-					sb.WriteString(fmt.Sprintf("  ├── Port %d: %s [%s]\n", portNum, l3.MacAddress, status))
+					sb.WriteString(fmt.Sprintf("  %s Port %d: %s [%s]\n", branchChar, portNum, l3.MacAddress, status))
 				} else {
 					// Jika tidak, berarti ini L2 (Switch Port) yang tidak punya MAC Address sendiri
-					sb.WriteString(fmt.Sprintf("  ├── Port %d: - [%s]\n", portNum, status))
+					sb.WriteString(fmt.Sprintf("  %s Port %d: - [%s]\n", branchChar, portNum, status))
 				}
 			}
 		}

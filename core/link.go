@@ -29,7 +29,7 @@ func (l *Link) Transmit(sender Interface, rawBytes []byte) {
 	}
 
 	if l.DelayMs > 0 {
-		time.Sleep(time.Duration(float64(l.DelayMs) / 1000.0))
+		time.Sleep(time.Duration(l.DelayMs) * time.Millisecond)
 	}
 	receiver.Receive(rawBytes)
 }
