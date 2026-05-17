@@ -1,6 +1,9 @@
 package layer3
 
-import "magi/core"
+import (
+	"magi/core"
+	"magi/utils"
+)
 
 type Router struct {
 	*core.BaseNode // Embedded Node base struct
@@ -14,8 +17,19 @@ func NewRouter(name string) *Router {
 		RoutingTable: []RoutingTableEntry{},
 		ARPCache:     make(map[string]string),
 	}
+
+	// Nambahin portnya bang, sekarang 4 dulu nanti ganti aja :D
+	for i := 1; i <= 4; i++ {
+		r.Interfaces[i] = &core.L3Interface{
+			BaseInterface: core.NewBaseInterface(r, i),
+			MacAddress:    utils.GenerateMacAddress(),
+			IpAddress:     "",
+		}
+	}
+
 	return r
 }
+
 func (r *Router) RoutePacket(inInterface core.Interface, packet IPPacket) {
 	// 1. Decrement TTL & Recalculate Checksum
 	// 2. Longest Prefix Match mencari rute di RoutingTable
