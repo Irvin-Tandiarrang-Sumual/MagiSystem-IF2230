@@ -8,6 +8,7 @@ import (
 	"magi/layer3"
 	"magi/utils"
 	"strings"
+	"sort"
 )
 
 func (s *State) Create(nodeType string, name string) error {
@@ -128,18 +129,35 @@ func (s *State) Topology() string {
 		sb.WriteString(fmt.Sprintf("[%s] %s (%s)\n", nodeType, name, extraInfo))
 
 		// Cetak status port/interface di bawah perangkat tersebut
-		if interfaces != nil {
-			for portNum, iface := range interfaces {
+		if interfaces != nil && len(interfaces) > 0 {
+			// Ekstrak nomor port
+			var ports []int
+			for portNum := range interfaces {
+				ports = append(ports, portNum)
+			}
+
+			// I love sorting
+			sort.Ints(ports)
+
+			for i, portNum := range ports {
+				iface := interfaces[portNum]
 				status := "Disconnected"
 				if iface.GetLink() != nil {
 					status = "Connected"
 				}
+
+				// Just for the aesthetic
+				branchChar := "├──"
+				if i == len(ports)-1 {
+					branchChar = "└──"
+				}
+
 				if l3, ok := iface.(*core.L3Interface); ok {
 					// Jika OK, berarti ini L3 (Host/Router) dan punya field MacAddress
-					sb.WriteString(fmt.Sprintf("  ├── Port %d: %s [%s]\n", portNum, l3.MacAddress, status))
+					sb.WriteString(fmt.Sprintf("  %s Port %d: %s [%s]\n", branchChar, portNum, l3.MacAddress, status))
 				} else {
 					// Jika tidak, berarti ini L2 (Switch Port) yang tidak punya MAC Address sendiri
-					sb.WriteString(fmt.Sprintf("  ├── Port %d: - [%s]\n", portNum, status))
+					sb.WriteString(fmt.Sprintf("  %s Port %d: - [%s]\n", branchChar, portNum, status))
 				}
 			}
 		}
