@@ -1,6 +1,9 @@
 package cli
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
 func (c *CLI) HandleHelp(args []string) {
 	fmt.Println("\n=================== MAGI SIMULATOR COMMANDS ===================")
@@ -30,6 +33,54 @@ func (c *CLI) HandleHelp(args []string) {
 
 	fmt.Println("\n[ Additional ]")
 	fmt.Println("  help                              : Menampilkan daftar perintah ini")
+	fmt.Println("  addnewinterface                   : Menambahkan interface ke sebuah node (kecuali host)")
+	fmt.Println("  showdevice                        : Menampilkan detail sebuah device")
 
 	fmt.Println("\n===============================================================")
+}
+
+
+/*
+AddNewInterface <device> <jumlah interface tambahan>
+Menambahkan interface ke sebuah node (kecuali host)
+*/
+func (c *CLI) HandleAddNewInterface(args []string) {
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan: AddNewInterface <device> <jumlah interface>")
+		return
+	}
+
+	deviceName := args[0]
+	amount, err := strconv.Atoi(args[1])
+	if err != nil {
+		fmt.Println("[Error] Jumlah interface harus berupa angka yang valid!")
+		return
+	}
+
+	err = c.state.AddNewInterface(deviceName, amount)
+	if err != nil {
+		fmt.Printf("[Error] %v\n", err)
+	} else {
+		fmt.Printf("[System] Berhasil menambahkan %d interface baru ke perangkat %s.\n", amount, deviceName)
+	}
+}
+
+/*
+ShowDevice <device>
+Menampilkan detail sebuah device
+*/
+func (c *CLI) HandleShowDevice(args []string) {
+	if len(args) < 1 {
+		fmt.Println("[Error] Penggunaan: ShowDevice <device>")
+		return
+	}
+
+	deviceName := args[0]
+
+	result, err := c.state.ShowDevice(deviceName)
+	if err != nil {
+		fmt.Printf("[Error] %v\n", err)
+	} else {
+		fmt.Print(result)
+	}
 }

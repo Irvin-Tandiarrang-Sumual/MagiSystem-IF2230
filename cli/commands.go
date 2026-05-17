@@ -72,6 +72,8 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"save":     c.HandleSave,
 		"load":     c.HandleLoad,
 		// additional
+		"addnewinterface": c.HandleAddNewInterface,
+		"showdevice": c.HandleShowDevice,
 		// help
 		"help": c.HandleHelp,
 	}

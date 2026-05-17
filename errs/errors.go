@@ -12,4 +12,6 @@ var (
 	ErrInterfaceNotFound = errors.New("interface atau port tidak ditemukan pada perangkat tersebut")
 	ErrPortOccupied      = errors.New("port sudah terhubung dengan kabel lain")
 	ErrLinkNotFound      = errors.New("tidak ada kabel yang menghubungkan kedua port tersebut")
+	ErrInvalidInterfaceAmount = errors.New("jumlah interface tambahan harus lebih dari 0")
+	ErrDynamicInterfaceHost   = errors.New("tidak bisa menambahkan interface secara dinamis pada Host/PC")
 )
