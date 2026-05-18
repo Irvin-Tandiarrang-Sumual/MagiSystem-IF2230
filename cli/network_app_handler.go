@@ -18,6 +18,10 @@ func (c *CLI) HandlePing(args []string) {
 E.g., H1 traceroute 10.0.0.11 (Melacak rute hop-by-hop)
 */
 func (c *CLI) HandleTraceRoute(args []string) {
+	if len(args) < 2 {
+		return
+	}
+	fmt.Println(c.state.TraceRoute(args[0], args[1]))
 }
 
 /*
