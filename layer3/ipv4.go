@@ -3,51 +3,106 @@ package layer3
 import (
 	"encoding/binary"
 	"fmt"
-	"net"
+	"magi/utils"
 )
 
 type IPPacket struct {
 	VersionIHL uint8
 	TOS        uint8
 	TotalLen   uint16
-	TTL        uint8
-	Protocol   uint8 // 1: ICMP, 6: TCP, 17: UDP
-	Checksum   uint16
-	SourceIP   string
-	DestIP     string
-	Payload    []byte //consider masukin raw packet (?)
+
+	// For MTU bonus
+	Identification uint16 // same across all fragments
+	Flags          uint8  // bit 1 = DF (Don't Fragment), bit 2 = MF (More Fragments)
+	FragmentOffset uint16 // offset in units of 8 bytes
+
+	TTL      uint8
+	Protocol uint8 // 1: ICMP, 6: TCP, 17: UDP
+	Checksum uint16
+	SourceIP string
+	DestIP   string
+	Payload  []byte //consider masukin raw packet (?)
 }
 
-func (p *IPPacket) ToBytes() []byte {
-	srcIP := net.ParseIP(p.SourceIP).To4()
-	dstIP := net.ParseIP(p.DestIP).To4()
-	if srcIP == nil {
-		srcIP = net.IPv4zero
-	}
-	if dstIP == nil {
-		dstIP = net.IPv4zero
+func (p *IPPacket) HeaderLength() int {
+	return 20
+}
+
+func (p *IPPacket) BuildHeader(includeChecksum bool) []byte {
+	srcIP, _ := utils.IPv4StringToBytes(utils.NormalizeIPv4Address(p.SourceIP))
+	dstIP, _ := utils.IPv4StringToBytes(utils.NormalizeIPv4Address(p.DestIP))
+
+	header := make([]byte, p.HeaderLength())
+	versionIHL := p.VersionIHL
+	if versionIHL == 0 {
+		versionIHL = 0x45
 	}
 
-	totalLen := uint16(16 + len(p.Payload))
+	totalLen := uint16(p.HeaderLength() + len(p.Payload))
 	if p.TotalLen != 0 {
 		totalLen = p.TotalLen
 	}
 
-	data := make([]byte, 16+len(p.Payload))
-	data[0] = p.VersionIHL
-	data[1] = p.TOS
-	binary.BigEndian.PutUint16(data[2:4], totalLen)
-	data[4] = p.TTL
-	data[5] = p.Protocol
-	binary.BigEndian.PutUint16(data[6:8], p.Checksum)
-	copy(data[8:12], srcIP)
-	copy(data[12:16], dstIP)
-	copy(data[16:], p.Payload)
+	header[0] = versionIHL
+	header[1] = p.TOS
+	binary.BigEndian.PutUint16(header[2:4], totalLen)
+
+	// Bytes 6-8: Identification (2 bytes) + Flags (1 byte) + Fragment Offset high byte
+	// Set DF (Don't Fragment) flag = 0x40 to prevent fragmentation
+	binary.BigEndian.PutUint16(header[6:8], 0x4000) // DF flag set, no fragmentation
+	header[8] = p.TTL
+	header[9] = p.Protocol
+	if includeChecksum {
+		binary.BigEndian.PutUint16(header[10:12], p.Checksum)
+	}
+	copy(header[12:16], srcIP)
+	copy(header[16:20], dstIP)
+	return header
+}
+
+// For header checksum validation
+func Checksum16(data []byte) uint16 {
+	var sum uint32
+	for i := 0; i < len(data)-1; i += 2 {
+		sum += uint32(binary.BigEndian.Uint16(data[i : i+2]))
+	}
+	if len(data)%2 == 1 {
+		sum += uint32(data[len(data)-1]) << 8
+	}
+	for sum>>16 != 0 {
+		sum = (sum & 0xFFFF) + (sum >> 16)
+	}
+	return ^uint16(sum)
+}
+
+func (p *IPPacket) RecomputeChecksum() {
+	p.TotalLen = uint16(p.HeaderLength() + len(p.Payload))
+	p.Checksum = 0
+	p.Checksum = Checksum16(p.BuildHeader(false))
+}
+
+func (p *IPPacket) IsChecksumValid() bool {
+	header := p.BuildHeader(true)
+	return Checksum16(header) == 0
+}
+
+func (p *IPPacket) ToBytes() []byte {
+	if p.TTL == 0 {
+		p.TTL = 64
+	}
+	if p.VersionIHL == 0 {
+		p.VersionIHL = 0x45
+	}
+	p.RecomputeChecksum()
+	header := p.BuildHeader(true)
+	data := make([]byte, len(header)+len(p.Payload))
+	copy(data[:len(header)], header)
+	copy(data[len(header):], p.Payload)
 	return data
 }
 
 func (p *IPPacket) FromBytes(data []byte) error {
-	if len(data) < 16 {
+	if len(data) < 20 {
 		*p = IPPacket{}
 		return nil
 	}
@@ -55,12 +110,16 @@ func (p *IPPacket) FromBytes(data []byte) error {
 	p.VersionIHL = data[0]
 	p.TOS = data[1]
 	p.TotalLen = binary.BigEndian.Uint16(data[2:4])
-	p.TTL = data[4]
-	p.Protocol = data[5]
-	p.Checksum = binary.BigEndian.Uint16(data[6:8])
-	p.SourceIP = fmt.Sprintf("%d.%d.%d.%d", data[8], data[9], data[10], data[11])
-	p.DestIP = fmt.Sprintf("%d.%d.%d.%d", data[12], data[13], data[14], data[15])
-	p.Payload = make([]byte, len(data[16:]))
-	copy(p.Payload, data[16:])
+	p.TTL = data[8]
+	p.Protocol = data[9]
+	p.Checksum = binary.BigEndian.Uint16(data[10:12])
+	p.SourceIP = fmt.Sprintf("%d.%d.%d.%d", data[12], data[13], data[14], data[15])
+	p.DestIP = fmt.Sprintf("%d.%d.%d.%d", data[16], data[17], data[18], data[19])
+	payloadStart := int((p.VersionIHL & 0x0F) * 4)
+	if payloadStart < 20 || payloadStart > len(data) {
+		payloadStart = 20
+	}
+	p.Payload = make([]byte, len(data[payloadStart:]))
+	copy(p.Payload, data[payloadStart:])
 	return nil
 }
