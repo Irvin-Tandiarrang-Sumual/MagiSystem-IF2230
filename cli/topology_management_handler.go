@@ -86,3 +86,38 @@ Menutup simulator.
 func (c *CLI) HandleQuit(args []string) {
 	// ga perlu args, cuma biar konsisten sajah :v
 }
+
+// Handle set ip and getaway
+func (c *CLI) HandleSetIp(args []string) {
+	if len(args) < 3 {
+		fmt.Println("[Error] Penggunaan: ip_set <device> <port> <ip_address>")
+		return
+	}
+	deviceName := args[0]
+	port := 0
+	if p, err := strconv.Atoi(args[1]); err == nil {
+		port = p
+	}
+	ipAddress := args[2]
+	err := c.state.SetIp(deviceName, port, ipAddress)
+	if err != nil {
+		fmt.Printf("[Error] %v\n", err)
+	} else {
+		fmt.Printf("[System] Berhasil mengatur IP %s pada device %s dengan port %d.\n", ipAddress, deviceName, port)
+	}
+}
+
+func (c *CLI) HandleSetGateway(args []string) {
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan: gateway_set <device> <gateway_ip>")
+		return
+	}
+	deviceName := args[0]
+	gatewayIP := args[1]
+	err := c.state.SetGateway(deviceName, gatewayIP)
+	if err != nil {
+		fmt.Printf("[Error] %v\n", err)
+	} else {
+		fmt.Printf("[System] Berhasil mengatur gateway %s pada device %s.\n", gatewayIP, deviceName)
+	}
+}
