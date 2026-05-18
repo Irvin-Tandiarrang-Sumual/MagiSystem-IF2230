@@ -3,12 +3,11 @@ package app
 import (
 	"fmt"
 	"magi/core"
+	"magi/devices"
 	"magi/errs"
-	"magi/layer2"
-	"magi/layer3"
 	"magi/utils"
-	"strings"
 	"sort"
+	"strings"
 )
 
 func (s *State) Create(nodeType string, name string) error {
@@ -19,11 +18,11 @@ func (s *State) Create(nodeType string, name string) error {
 	var n core.Node
 	switch strings.ToLower(nodeType) {
 	case "switch":
-		n = layer2.NewSwitch(name)
+		n = devices.NewSwitch(name)
 	case "host":
-		n = layer2.NewHost(name)
+		n = devices.NewHost(name)
 	case "router":
-		n = layer3.NewRouter(name)
+		n = devices.NewRouter(name)
 	default:
 		return errs.InvalidNodeType
 	}
@@ -90,9 +89,51 @@ func (s *State) Unlink(endPointA string, endPointB string) error {
 	return nil
 }
 
-/*
-MASIH DUMMUY
-*/
+func (s *State) SetGateway(deviceName string, gatewayIP string) error {
+	node := s.GetNode(deviceName)
+	if node == nil {
+		return errs.ErrNodeNotFound
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return errs.InvalidNodeType
+	}
+	host.Gateway = gatewayIP
+	return nil
+}
+
+func (s *State) SetIp(deviceName string, port int, ipAddress string) error {
+	if !utils.IsValidCIDR(ipAddress) {
+		return errs.ErrInvalidCIDRFormat
+	}
+
+	node := s.GetNode(deviceName)
+	if node == nil {
+		return errs.ErrNodeNotFound
+	}
+
+	iface := node.GetInterfaceByPortNumber(port)
+	if iface == nil {
+		return errs.ErrInterfaceNotFound
+	}
+
+	l3iface, ok := iface.(*core.L3Interface)
+	if !ok {
+		return errs.ErrInterfaceNotFound
+	}
+
+	switch d := node.(type) {
+	case *devices.Host:
+		// For Host, both Host.IpAddress and interface IpAddress should be in sync
+		d.IpAddress = ipAddress                                   // Host.IpAddress keeps CIDR format
+		l3iface.IpAddress = utils.NormalizeIPv4Address(ipAddress) // Interface uses normalized IP
+	case *devices.Router:
+		l3iface.IpAddress = utils.NormalizeIPv4Address(ipAddress)
+	}
+
+	return nil
+}
 func (s *State) Topology() string {
 	var sb strings.Builder
 
@@ -109,15 +150,15 @@ func (s *State) Topology() string {
 
 		// Lakukan Type Assertion untuk membaca data spesifik per turunan node
 		switch v := node.(type) {
-		case *layer2.Switch:
+		case *devices.Switch:
 			nodeType = "SWITCH"
 			extraInfo = fmt.Sprintf("Total Port: %d, MAC Table Entries: %d", v.NumPorts, len(v.MacTable))
 			interfaces = v.GetAllInterfaces() // Mengambil map interface dari BaseNode yang di-embed
-		case *layer2.Host:
+		case *devices.Host:
 			nodeType = "HOST/PC"
-			extraInfo = fmt.Sprintf("IP Address: %s", v.GetName())
+			extraInfo = fmt.Sprintf("IP Address: %s", v.IpAddress)
 			interfaces = v.Interfaces
-		case *layer3.Router:
+		case *devices.Router:
 			nodeType = "ROUTER"
 			extraInfo = fmt.Sprintf("Routing Rules: %d", len(v.RoutingTable))
 			interfaces = v.Interfaces
