@@ -2,8 +2,8 @@ package mapper
 
 import (
 	"magi/core"
+	"magi/devices"
 	"magi/dto"
-	"magi/layer2"
 	"magi/layer3"
 	"magi/utils"
 	"strconv"
@@ -15,23 +15,22 @@ import (
 */
 
 // host
-func ToHost(h *dto.HostDTO) *layer2.Host {
-	host := &layer2.Host{
-		BaseNode:  core.NewBaseNode(h.Name),
-		IpAddress: h.IpAddress,
-		Gateway:   h.DefaultGateway,
-		ARPCache:  layer2.NewARPCache(),
-	}
+func ToHost(h *dto.HostDTO) *devices.Host {
+	host := devices.NewHost(h.Name)
+	host.IpAddress = h.IpAddress // Keep CIDR format
+	host.Gateway = h.DefaultGateway
 
+	// Parse CIDR to get clean IP for interface
+	ipOnly := utils.NormalizeIPv4Address(h.IpAddress)
 	host.Interfaces[1] = &core.L3Interface{
 		BaseInterface: core.NewBaseInterface(host, 1),
-		IpAddress:     h.IpAddress,
-		MacAddress:    utils.GenerateMacAddress(),
+		IpAddress:      ipOnly,
+		MacAddress:     utils.GenerateMacAddress(),
 	}
 	return host
 }
 
-func ToHostDTO(h *layer2.Host) *dto.HostDTO {
+func ToHostDTO(h *devices.Host) *dto.HostDTO {
 	return &dto.HostDTO{
 		Name:           h.Name,
 		IpAddress:      h.IpAddress,
@@ -40,7 +39,7 @@ func ToHostDTO(h *layer2.Host) *dto.HostDTO {
 }
 
 // switch
-func ToSwitchDTO(s *layer2.Switch) *dto.SwitchDTO {
+func ToSwitchDTO(s *devices.Switch) *dto.SwitchDTO {
 	vlans := make([]dto.VlanConfigDTO, 0)
 	for key, value := range s.VlanConfig {
 		vlans = append(vlans, dto.VlanConfigDTO{
@@ -56,17 +55,17 @@ func ToSwitchDTO(s *layer2.Switch) *dto.SwitchDTO {
 	}
 }
 
-func ToSwitch(s *dto.SwitchDTO) *layer2.Switch {
+func ToSwitch(s *dto.SwitchDTO) *devices.Switch {
 	// Isi vlan
-	portToVlan := make(map[int]layer2.VlanConfig)
+	portToVlan := make(map[int]devices.VlanConfig)
 	for _, vlan := range s.Vlans {
-		portToVlan[vlan.Port] = layer2.VlanConfig{
+		portToVlan[vlan.Port] = devices.VlanConfig{
 			Mode:   vlan.Mode,
 			VlanID: vlan.VlanID, // kalo 0 artinya ga ada kyk di mode trunk gitu"
 		}
 	}
 	// switch
-	sw := &layer2.Switch{
+	sw := &devices.Switch{
 		BaseNode:   core.NewBaseNode(s.Name),
 		MacTable:   make(map[string]int),
 		NumPorts:   s.NumPorts,
@@ -83,7 +82,7 @@ func ToSwitch(s *dto.SwitchDTO) *layer2.Switch {
 }
 
 // router
-func ToRouterDTO(r *layer3.Router) *dto.RouterDTO {
+func ToRouterDTO(r *devices.Router) *dto.RouterDTO {
 	// interfaces
 	interfaces := make([]dto.L3InterfaceDTO, 0)
 	for _, value := range r.Interfaces {
@@ -113,12 +112,9 @@ func ToRouterDTO(r *layer3.Router) *dto.RouterDTO {
 
 }
 
-func ToRouter(r *dto.RouterDTO) *layer3.Router {
-	router := &layer3.Router{
-		BaseNode:     core.NewBaseNode(r.Name),
-		RoutingTable: make([]layer3.RoutingTableEntry, 0),
-		ARPCache:     make(map[string]string),
-	}
+func ToRouter(r *dto.RouterDTO) *devices.Router {
+	router := devices.NewRouter(r.Name)
+	router.RoutingTable = make([]layer3.RoutingTableEntry, 0)
 
 	for _, value := range r.Interfaces {
 		router.Interfaces[value.Port] = &core.L3Interface{
@@ -126,6 +122,7 @@ func ToRouter(r *dto.RouterDTO) *layer3.Router {
 			MacAddress:    utils.GenerateMacAddress(),
 			IpAddress:     value.IpAddress,
 		}
+		router.RegisterConnectedRoute(value.IpAddress, value.Port)
 	}
 
 	// cari prefix-nya
