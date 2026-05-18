@@ -73,4 +73,8 @@ type L3Interface struct {
 	IpAddress  string
 }
 
+func (i *L3Interface) Receive(rawBytes []byte) {
+	i.Node.HandleReceive(i, rawBytes)
+}
+
 var _ Interface = (*L3Interface)(nil)
