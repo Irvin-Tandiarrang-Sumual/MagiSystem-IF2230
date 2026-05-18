@@ -1,12 +1,10 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"magi/core"
+	"magi/devices"
 	"magi/errs"
-	"magi/layer2"
-	"magi/layer3"
 	"magi/utils"
 	"sort"
 	"strings"
@@ -24,10 +22,10 @@ func (s *State) AddNewInterface(deviceName string, amount int) error {
 
 	// Cek tipe node
 	switch v := node.(type) {
-	case *layer2.Host:
+	case *devices.Host:
 		return errs.ErrDynamicInterfaceHost
-	
-	case *layer3.Router:
+
+	case *devices.Router:
 		// Find the biggest no port
 		maxPort := 0
 		for portNum := range v.Interfaces {
@@ -46,7 +44,7 @@ func (s *State) AddNewInterface(deviceName string, amount int) error {
 		}
 		return nil
 
-	case *layer2.Switch:
+	case *devices.Switch:
 		// Find the biggest no port
 		maxPort := 0
 		if v.Interfaces == nil {
@@ -67,10 +65,10 @@ func (s *State) AddNewInterface(deviceName string, amount int) error {
 			newPortNum := maxPort + i
 			v.Interfaces[newPortNum] = core.NewBaseInterface(v, newPortNum)
 		}
-		
+
 		// Update capacity
 		v.NumPorts += amount
-		
+
 		return nil
 
 	default:
@@ -89,13 +87,13 @@ func (s *State) ShowDevice(deviceName string) (string, error) {
 	var interfaces map[int]core.Interface
 
 	switch v := node.(type) {
-	case *layer2.Switch:
+	case *devices.Switch:
 		nodeType = "SWITCH"
 		interfaces = v.GetAllInterfaces()
-	case *layer2.Host:
+	case *devices.Host:
 		nodeType = "HOST/PC"
 		interfaces = v.Interfaces
-	case *layer3.Router:
+	case *devices.Router:
 		nodeType = "ROUTER"
 		interfaces = v.Interfaces
 	}

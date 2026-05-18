@@ -2,10 +2,9 @@ package app
 
 import (
 	"encoding/json"
+	"magi/devices"
 	"magi/dto"
 	"magi/errs"
-	"magi/layer2"
-	"magi/layer3"
 	"magi/mapper"
 	"os"
 )
@@ -21,11 +20,11 @@ func (s *State) Save(fileName string) error {
 	// Mapping all Node to DTO
 	for _, node := range s.Nodes {
 		switch v := node.(type) {
-		case *layer2.Host:
+		case *devices.Host:
 			topology.Hosts = append(topology.Hosts, *mapper.ToHostDTO(v))
-		case *layer2.Switch:
+		case *devices.Switch:
 			topology.Switches = append(topology.Switches, *mapper.ToSwitchDTO(v))
-		case *layer3.Router:
+		case *devices.Router:
 			topology.Routers = append(topology.Routers, *mapper.ToRouterDTO(v))
 		}
 	}
