@@ -4,6 +4,7 @@ package layer2
 
 import (
 	"magi/core"
+	"magi/layer3"
 	"magi/utils"
 )
 
@@ -11,9 +12,10 @@ const BroadcastMAC = "FF:FF:FF:FF:FF:FF"
 
 type Host struct {
 	*core.BaseNode
-	IpAddress string
-	Gateway   string
-	ARPCache  *ARPCache
+	IpAddress              string
+	Gateway                string
+	ARPCache               *ARPCache
+	ReceivedICMPEchoReplys map[string]int
 }
 
 // I am not sure which should we implement, but:
@@ -31,38 +33,44 @@ func (h *Host) getInterface(x int) *core.L3Interface {
 
 func NewHost(name string) *Host {
 	h := &Host{
-		BaseNode:  core.NewBaseNode(name),
-		IpAddress: "",
-		Gateway:   "",
-		ARPCache:  NewARPCache(),
-	}
-	h.Interfaces[1] = &core.L3Interface{
-		BaseInterface: core.NewBaseInterface(h, 1),
-		MacAddress:    utils.GenerateMacAddress(),
-		IpAddress:     h.IpAddress,
+		BaseNode:               core.NewBaseNode(name),
+		IpAddress:              "",
+		Gateway:                "",
+		ARPCache:               NewARPCache(),
+		ReceivedICMPEchoReplys: make(map[string]int),
 	}
 	return h
 }
 
 // Check ARPCache -> Hit? -> If yes, encapsulate to ethernet. If no, send ARP req.
 func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
-
-	// TO DO: Hi Irvin, for now, I am still reading on this.
 	iface := h.getInterface(1)
+	if iface == nil {
+		return
+	}
+
+	nextHopIP := NormalizeIPv4Address(targetIP)
+	if !IPv4InSameSubnet(h.IpAddress, targetIP) && h.Gateway != "" {
+		nextHopIP = NormalizeIPv4Address(h.Gateway)
+	}
 
 	// Cek ARP Cache, jika hit -> Ethernet. Jika miss -> Queue & Broadcast ARP.
-	_, exist := h.ARPCache.Lookup(targetIP)
+	macAddress, exist := h.ARPCache.Lookup(nextHopIP)
 
 	if !exist {
-		h.ARPCache.QueuePacket(targetIP, l3Bytes)
+		shouldSendARP := !h.ARPCache.HasQueuedPackets(nextHopIP)
+		h.ARPCache.QueuePacket(nextHopIP, l3Bytes)
+		if !shouldSendARP {
+			return
+		}
 
 		arp := &ARPMessage{
 			opcode:    ARPRequest,
 			senderMac: iface.MacAddress,
-			senderIp:  h.IpAddress,
+			senderIp:  NormalizeIPv4Address(h.IpAddress),
 
 			targetMac: "00:00:00:00:00:00",
-			targetIp:  targetIP,
+			targetIp:  nextHopIP,
 		}
 
 		frame := &EthernetFrame{
@@ -115,13 +123,12 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 			arp.senderMac,
 		)
 
-		// Handle req (based on opcode) and if its target was us
-		if arp.opcode == ARPRequest && arp.targetIp == h.IpAddress {
+		if arp.opcode == ARPRequest && arp.targetIp == NormalizeIPv4Address(h.IpAddress) {
 
 			reply := &ARPMessage{
 				opcode:    ARPReply,
 				senderMac: iface.MacAddress,
-				senderIp:  h.IpAddress,
+				senderIp:  NormalizeIPv4Address(h.IpAddress),
 
 				targetMac: arp.senderMac,
 				targetIp:  arp.senderIp,
@@ -156,7 +163,52 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 				iface.Send(frame.ToBytes())
 			}
 		}
+	case EtherTypeIPv4:
+		packet := &layer3.IPPacket{}
+		if err := packet.FromBytes(frame.Payload); err != nil {
+			return
+		}
+
+		if packet.DestIP != NormalizeIPv4Address(h.IpAddress) {
+			return
+		}
+
+		if packet.Protocol != 1 {
+			return
+		}
+
+		icmp := &layer3.ICMPMessage{}
+		if err := icmp.FromBytes(packet.Payload); err != nil {
+			return
+		}
+
+		if icmp.Type == 8 {
+			reply := &layer3.ICMPMessage{
+				Type:    0,
+				Code:    0,
+				Payload: icmp.Payload,
+			}
+
+			replyPacket := &layer3.IPPacket{
+				VersionIHL: 4,
+				TTL:        64,
+				Protocol:   1,
+				SourceIP:   NormalizeIPv4Address(h.IpAddress),
+				DestIP:     packet.SourceIP,
+				Payload:    reply.ToBytes(),
+			}
+
+			h.SendLayer3Packet(packet.SourceIP, replyPacket.ToBytes())
+		}
+
+		if icmp.Type == 0 {
+			h.ReceivedICMPEchoReplys[packet.SourceIP]++
+		}
 	}
+}
+
+func (h *Host) GetICMPEchoReplyCount(sourceIP string) int {
+	return h.ReceivedICMPEchoReplys[NormalizeIPv4Address(sourceIP)]
 }
 
 func (h *Host) GetType() string {
