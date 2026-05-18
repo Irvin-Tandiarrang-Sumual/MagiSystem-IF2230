@@ -73,9 +73,12 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"load":     c.HandleLoad,
 		// additional
 		"addnewinterface": c.HandleAddNewInterface,
-		"showdevice": c.HandleShowDevice,
+		"showdevice":      c.HandleShowDevice,
 		// help
 		"help": c.HandleHelp,
+		// set ip
+		"ip_set":      c.HandleSetIp,
+		"gateway_set": c.HandleSetGateway,
 	}
 }
 
