@@ -1,7 +1,6 @@
 package devices
 
 import (
-	"fmt"
 	"magi/core"
 	"magi/layer2"
 )
@@ -45,12 +44,8 @@ func NewSwitch(name string) *Switch {
 }
 
 func (s *Switch) HandleReceive(iface core.Interface, rawBytes []byte) {
-	fmt.Printf("[DEBUG] Switch %s: HandleReceive on port %d, type: %T\n", s.Name, iface.GetPortNumber(), iface)
-
 	frame := &layer2.EthernetFrame{}
 	frame.FromBytes(rawBytes)
-
-	fmt.Printf("[DEBUG] Switch %s: Frame DstMac: %s, SrcMac: %s, EtherType: 0x%04X\n", s.Name, frame.DstMac, frame.SrcMac, frame.EtherType)
 
 	inPort := iface.GetPortNumber()
 
