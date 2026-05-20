@@ -7,8 +7,43 @@ import (
 	"strings"
 )
 
-func (s *State) Route(route string) string {
-	return "bakal ada ini tp gtw deklarasinya si tar aja la"
+func (s *State) Route(deviceName string) string {
+	node, exists := s.Nodes[deviceName]
+	if !exists {
+		return fmt.Sprintf("Device %s tidak ditemukan", deviceName)
+	}
+
+	router, ok := node.(*devices.Router)
+	if !ok {
+		return fmt.Sprintf("%s bukan router", deviceName)
+	}
+
+	if len(router.RoutingTable) == 0 {
+		return fmt.Sprintf("Routing table %s kosong", deviceName)
+	}
+
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("%-20s %-18s %-12s %-10s\n", "Network Destination",
+		"Next Hop", "Interface", "Type"))
+
+	sb.WriteString(fmt.Sprintf("%-20s %-18s %-12s %-10s\n", "--------------------",
+		"------------------", "------------", "----"))
+
+	for _, entry := range router.RoutingTable {
+		network := fmt.Sprintf("%s/%d", entry.DestNetwork, entry.PrefixLen)
+		nextHop := "-" // connected route
+		var routeType string
+		if entry.NextHopIP == "" {
+			routeType = "C" // Connected
+		} else {
+			routeType = "S" // Static
+			nextHop = entry.NextHopIP
+		}
+		sb.WriteString(fmt.Sprintf("%-20s %-18s %-12d %-10s\n",
+			network, nextHop, entry.OutInterface, routeType))
+	}
+
+	return strings.TrimSuffix(sb.String(), "\n")
 }
 
 // To show MAC Table
@@ -45,37 +80,57 @@ func (s *State) Mac(sw string) string {
 	return strings.TrimSuffix(sb.String(), "\n")
 }
 
-func (s *State) Arp(arp string) string {
-	node, exists := s.Nodes[arp]
+func (s *State) Arp(deviceName string) string {
+	node, exists := s.Nodes[deviceName]
 	if !exists {
-		return fmt.Sprintf("Host %s tidak ditemukan。", arp)
+		return fmt.Sprintf("Device %s tidak ditemukan", deviceName)
 	}
 
-	host, ok := node.(*devices.Host)
-	if !ok {
-		return fmt.Sprintf("%s bukan host.", arp)
+	switch device := node.(type) {
+	case *devices.Host:
+		entries := device.ARPCache.GetEntries()
+		if len(entries) == 0 {
+			return fmt.Sprintf("ARP cache %s kosong", deviceName)
+		}
+
+		ips := make([]string, 0, len(entries))
+		for ip := range entries {
+			ips = append(ips, ip)
+		}
+		sort.Strings(ips)
+
+		var sb strings.Builder
+		sb.WriteString(fmt.Sprintf("%-20s %-20s %-10s\n", "Internet Address",
+			"Physical Address", "Type"))
+		sb.WriteString(fmt.Sprintf("%-20s %-20s %-10s\n", "------------------",
+			"------------------", "--------"))
+		for _, ip := range ips {
+			sb.WriteString(fmt.Sprintf("%-20s %-20s\n", ip, entries[ip]))
+		}
+		return strings.TrimSuffix(sb.String(), "\n")
+
+	case *devices.Router:
+		if len(device.ARPCache) == 0 {
+			return fmt.Sprintf("ARP cache %s kosong", deviceName)
+		}
+
+		ips := make([]string, 0, len(device.ARPCache))
+		for ip := range device.ARPCache {
+			ips = append(ips, ip)
+		}
+		sort.Strings(ips)
+
+		var sb strings.Builder
+		sb.WriteString(fmt.Sprintf("%-20s %-20s %-10s\n", "Internet Address",
+			"Physical Address", "Type"))
+		sb.WriteString(fmt.Sprintf("%-20s %-20s %-10s\n", "------------------",
+			"------------------", "--------"))
+		for _, ip := range ips {
+			sb.WriteString(fmt.Sprintf("%-20s %-20s\n", ip, device.ARPCache[ip]))
+		}
+		return strings.TrimSuffix(sb.String(), "\n")
+
+	default:
+		return fmt.Sprintf("%s bukan host atau router", deviceName)
 	}
-
-	entries := host.ARPCache.GetEntries()
-	if len(entries) == 0 {
-		return "ARP cache kosong"
-	}
-
-	ips := make([]string, 0, len(entries))
-	for ip := range entries {
-		ips = append(ips, ip)
-	}
-	sort.Strings(ips)
-
-	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("%-20s %-20s %-10s\n", "Internet Address",
-		"Physical Address", "Type"))
-
-	sb.WriteString(fmt.Sprintf("%-20s %-20s %-10s\n", "------------------",
-		"------------------", "--------"))
-	for _, ip := range ips {
-		sb.WriteString(fmt.Sprintf("%-20s %-20s\n", ip, entries[ip]))
-	}
-
-	return strings.TrimSuffix(sb.String(), "\n")
 }
