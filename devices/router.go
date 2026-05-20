@@ -5,6 +5,7 @@ import (
 	"magi/layer2"
 	"magi/layer3"
 	"magi/utils"
+	"strings"
 )
 
 type queuedPacket struct {
@@ -19,7 +20,6 @@ type Router struct {
 	RoutingTable []layer3.RoutingTableEntry
 	ARPCache     map[string]string
 	Pending      map[string][]queuedPacket
-	HostVLANs    map[string]int
 }
 
 func NewRouter(name string) *Router {
@@ -28,7 +28,6 @@ func NewRouter(name string) *Router {
 		RoutingTable: []layer3.RoutingTableEntry{},
 		ARPCache:     make(map[string]string),
 		Pending:      make(map[string][]queuedPacket),
-		HostVLANs:    make(map[string]int),
 	}
 
 	for i := 1; i <= 4; i++ {
@@ -205,15 +204,13 @@ func (r *Router) RoutePacket(inPort int, inVLAN int, packet *layer3.IPPacket) {
 	}
 
 	if packet.TTL <= 1 {
-		sourceVLAN := r.HostVLANs[packet.SourceIP]
-		r.emitICMPError(inPort, sourceVLAN, r.getLocalIPForPort(inPort), packet.SourceIP, layer3.ICMPTypeTimeExceeded, 0, packet.ToBytes())
+		r.emitICMPError(inPort, inVLAN, r.getLocalIPForPort(inPort), packet.SourceIP, layer3.ICMPTypeTimeExceeded, 0, packet.ToBytes())
 		return
 	}
 
 	route := r.findRoute(packet.DestIP)
 	if route == nil {
-		sourceVLAN := r.HostVLANs[packet.SourceIP]
-		r.emitICMPError(inPort, sourceVLAN, r.getLocalIPForPort(inPort), packet.SourceIP, layer3.ICMPTypeDestinationUnreachable, 0, packet.ToBytes())
+		r.emitICMPError(inPort, inVLAN, r.getLocalIPForPort(inPort), packet.SourceIP, layer3.ICMPTypeDestinationUnreachable, 0, packet.ToBytes())
 		return
 	}
 
@@ -225,9 +222,14 @@ func (r *Router) RoutePacket(inPort int, inVLAN int, packet *layer3.IPPacket) {
 		nextHopIP = utils.NormalizeIPv4Address(route.NextHopIP)
 	}
 
-	outVLAN := r.HostVLANs[nextHopIP]
-	if outVLAN == 0 && route.OutInterface == inPort {
-		outVLAN = inVLAN
+	// Get VLAN from interface's VlanID
+	outIface := r.GetInterface(route.OutInterface)
+	outVLAN := inVLAN
+	if outIface != nil {
+		outVLAN = outIface.VlanID
+		if outVLAN == 0 {
+			outVLAN = inVLAN // Fallback
+		}
 	}
 
 	r.resolveAndSend(route.OutInterface, outVLAN, nextHopIP, forwarded.ToBytes())
@@ -238,9 +240,6 @@ func (r *Router) handleARP(iface *core.L3Interface, frame *layer2.EthernetFrame)
 	arp.FromBytes(frame.Payload)
 
 	r.ARPCache[arp.SenderIp] = arp.SenderMac
-	if frame.VlanId != 0 {
-		r.HostVLANs[arp.SenderIp] = frame.VlanId
-	}
 
 	if arp.Opcode == layer2.ARPRequest && arp.TargetIp == utils.NormalizeIPv4Address(iface.IpAddress) {
 		reply := &layer2.ARPMessage{
@@ -286,9 +285,11 @@ func (r *Router) handleLocalIP(inPort int, inVLAN int, packet *layer3.IPPacket) 
 		Payload: icmp.Payload,
 	}
 
-	outVLAN := r.HostVLANs[packet.SourceIP]
-	if outVLAN == 0 {
-		outVLAN = inVLAN
+	// Get VLAN from interface's configured VlanID, fallback to incoming VLAN
+	replyIface := r.GetInterface(inPort)
+	replyVLAN := inVLAN
+	if replyIface != nil && replyIface.VlanID != 0 {
+		replyVLAN = replyIface.VlanID
 	}
 
 	replyPacket := &layer3.IPPacket{
@@ -300,7 +301,7 @@ func (r *Router) handleLocalIP(inPort int, inVLAN int, packet *layer3.IPPacket) 
 		Payload:    reply.ToBytes(),
 	}
 
-	r.resolveAndSend(inPort, outVLAN, packet.SourceIP, replyPacket.ToBytes())
+	r.resolveAndSend(inPort, replyVLAN, packet.SourceIP, replyPacket.ToBytes())
 }
 
 func (r *Router) HandleReceive(iface core.Interface, rawBytes []byte) {
@@ -312,7 +313,12 @@ func (r *Router) HandleReceive(iface core.Interface, rawBytes []byte) {
 	frame := &layer2.EthernetFrame{}
 	frame.FromBytes(rawBytes)
 
-	if frame.DstMac != l3iface.MacAddress && frame.DstMac != BroadcastMAC {
+	// Case-insensitive MAC comparison
+	frameDstMac := strings.ToLower(frame.DstMac)
+	ifaceMac := strings.ToLower(l3iface.MacAddress)
+	broadcastMac := strings.ToLower(BroadcastMAC)
+
+	if frameDstMac != ifaceMac && frameDstMac != broadcastMac {
 		return
 	}
 
@@ -322,14 +328,11 @@ func (r *Router) HandleReceive(iface core.Interface, rawBytes []byte) {
 	case layer2.EtherTypeIPv4:
 		packet := &layer3.IPPacket{}
 		packet.FromBytes(frame.Payload)
-		if frame.VlanId != 0 {
-			r.HostVLANs[packet.SourceIP] = frame.VlanId
-		}
 		if r.isLocalDestination(packet.DestIP) {
-			r.handleLocalIP(l3iface.GetPortNumber(), frame.VlanId, packet)
+			r.handleLocalIP(l3iface.GetPortNumber(), l3iface.VlanID, packet)
 			return
 		}
-		r.RoutePacket(l3iface.GetPortNumber(), frame.VlanId, packet)
+		r.RoutePacket(l3iface.GetPortNumber(), l3iface.VlanID, packet)
 	}
 }
 
