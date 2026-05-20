@@ -4,6 +4,7 @@ import (
 	"magi/core"
 	"magi/devices"
 	"magi/dto"
+	"magi/layer2"
 	"magi/layer3"
 	"magi/utils"
 	"strconv"
@@ -57,9 +58,9 @@ func ToSwitchDTO(s *devices.Switch) *dto.SwitchDTO {
 
 func ToSwitch(s *dto.SwitchDTO) *devices.Switch {
 	// Isi vlan
-	portToVlan := make(map[int]devices.VlanConfig)
+	portToVlan := make(map[int]layer2.VlanConfig)
 	for _, vlan := range s.Vlans {
-		portToVlan[vlan.Port] = devices.VlanConfig{
+		portToVlan[vlan.Port] = layer2.VlanConfig{
 			Mode:   vlan.Mode,
 			VlanID: vlan.VlanID, // kalo 0 artinya ga ada kyk di mode trunk gitu"
 		}
