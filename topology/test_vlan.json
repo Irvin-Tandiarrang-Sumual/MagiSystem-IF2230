@@ -1,0 +1,48 @@
+
+  {
+    "hosts": [
+        {
+            "name": "PC1",
+            "ip_address": "192.168.1.10/24",
+            "default_gateway": "192.168.1.1"
+        },
+        {
+            "name": "PC2",
+            "ip_address": "192.168.2.10/24",
+            "default_gateway": "192.168.2.1"
+        },
+        {
+            "name": "PC3",
+            "ip_address": "192.168.1.11/24",
+            "default_gateway": "192.168.1.1"
+        }
+    ],
+    "switches": [
+        {
+            "name": "SW1",
+            "num_ports": 8,
+            "vlans": [
+                {"port": 1, "mode": "access", "vlan_id": 10},
+                {"port": 2, "mode": "access", "vlan_id": 20},
+                {"port": 3, "mode": "access", "vlan_id": 10},
+                {"port": 8, "mode": "trunk"}
+            ]
+        }
+    ],
+    "routers": [
+        {
+            "name": "R1",
+            "interfaces": [
+                {"port": 1, "ip_address": "192.168.1.1/24", "vlan_id": 10},
+                {"port": 2, "ip_address": "192.168.2.1/24", "vlan_id": 20}
+            ],
+            "routing_table": []
+        }
+    ],
+    "links": [
+        {"endpoints": ["PC1:1", "SW1:1"], "delay": 0},
+        {"endpoints": ["PC2:1", "SW1:2"], "delay": 0},
+        {"endpoints": ["PC3:1", "SW1:3"], "delay": 0},
+        {"endpoints": ["R1:1", "SW1:8"], "delay": 0}
+    ]
+}
