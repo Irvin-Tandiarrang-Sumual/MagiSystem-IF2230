@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 /*
@@ -119,5 +120,60 @@ func (c *CLI) HandleSetGateway(args []string) {
 		fmt.Printf("[Error] %v\n", err)
 	} else {
 		fmt.Printf("[System] Berhasil mengatur gateway %s pada device %s.\n", gatewayIP, deviceName)
+	}
+}
+
+/*
+Mengatur VLAN config pada port switch.
+*/
+func (c *CLI) HandleVlanSet(args []string) {
+	if len(args) < 3 {
+		fmt.Println("[Error] Penggunaan: vlan_set <switch> <port> access <vlan-id> | trunk | none")
+		return
+	}
+
+	switchName := args[0]
+	port, err := strconv.Atoi(args[1])
+	if err != nil {
+		fmt.Printf("[Error] Port harus angka: %v\n", err)
+		return
+	}
+
+	mode := strings.ToLower(args[2])
+	vlanID := 0
+
+	switch mode {
+	case "access":
+		if len(args) < 4 {
+			fmt.Println("[Error] Penggunaan: vlan_set <switch> <port> access <vlan-id>")
+			return
+		}
+		vlanID, err = strconv.Atoi(args[3])
+		if err != nil {
+			fmt.Printf("[Error] VLAN ID harus angka: %v\n", err)
+			return
+		}
+	case "trunk":
+		vlanID = 0
+	case "none":
+		mode = ""
+		vlanID = 0
+	default:
+		fmt.Printf("[Error] Mode tidak valid: %s. Gunakan 'access', 'trunk', atau 'none'\n", mode)
+		return
+	}
+
+	err = c.state.SetVlan(switchName, port, mode, vlanID)
+	if err != nil {
+		fmt.Printf("[Error] %v\n", err)
+	} else {
+		switch mode {
+		case "access":
+			fmt.Printf("[System] Port %d switch %s diatur sebagai Access VLAN %d\n", port, switchName, vlanID)
+		case "trunk":
+			fmt.Printf("[System] Port %d switch %s diatur sebagai Trunk\n", port, switchName)
+		default:
+			fmt.Printf("[System] VLAN config pada port %d switch %s dihapus\n", port, switchName)
+		}
 	}
 }

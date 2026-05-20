@@ -79,6 +79,8 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		// set ip
 		"ip_set":      c.HandleSetIp,
 		"gateway_set": c.HandleSetGateway,
+		// vlan config
+		"vlan_set": c.HandleVlanSet,
 	}
 }
 

@@ -1,6 +1,7 @@
 package devices
 
 import (
+	"fmt"
 	"magi/core"
 	"magi/layer2"
 )
@@ -10,19 +11,14 @@ const (
 	TrunkMode  = "trunk"
 )
 
-type VlanConfig struct {
-	Mode   string
-	VlanID int
-}
-
 /*
 NOTES: semua method yg ada di interface `Node` dan ga ada di `BaseNode`
 harus di implement supaya dia bisa dianggap sebagai `Node`
 */
 type Switch struct {
 	*core.BaseNode
-	MacTable   map[string]int
-	VlanConfig map[int]VlanConfig
+	MacTable   map[string]int  // key: "vlan_id:mac" → port
+	VlanConfig map[int]layer2.VlanConfig
 	NumPorts   int
 }
 
@@ -31,7 +27,7 @@ func NewSwitch(name string) *Switch {
 	s := &Switch{
 		BaseNode:   core.NewBaseNode(name),
 		MacTable:   make(map[string]int),
-		VlanConfig: make(map[int]VlanConfig),
+		VlanConfig: make(map[int]layer2.VlanConfig),
 		NumPorts:   defaultPorts,
 	}
 
@@ -52,33 +48,30 @@ func (s *Switch) HandleReceive(iface core.Interface, rawBytes []byte) {
 	srcMac := frame.SrcMac
 	dstMac := frame.DstMac
 
-	s.MacTable[srcMac] = inPort
-
 	vlanID := frame.VlanId
 
 	if vlanID == 0 {
 		config := s.VlanConfig[inPort]
-		if config.Mode == AccessMode {
+		if config.Mode == layer2.AccessMode {
 			vlanID = config.VlanID
 			frame.VlanId = vlanID
 		}
 	}
 
-	outPort, exist := s.MacTable[dstMac]
+	// Learn MAC: key = "vlan_id:mac"
+	macKey := fmt.Sprintf("%d:%s", vlanID, srcMac)
+	s.MacTable[macKey] = inPort
+
+	// Lookup MAC in same VLAN
+	dstMacKey := fmt.Sprintf("%d:%s", vlanID, dstMac)
+	outPort, exist := s.MacTable[dstMacKey]
 
 	if exist {
 		if outPort == inPort {
 			return
 		}
 
-		config, exist := s.VlanConfig[outPort]
-
-		if exist {
-			if config.Mode == AccessMode && config.VlanID != vlanID {
-				return
-			}
-		}
-
+		// Forward to specific port
 		for _, oface := range s.Interfaces {
 			if oface.GetPortNumber() == outPort {
 				s.SendOnPort(oface, frame, vlanID)
@@ -86,6 +79,7 @@ func (s *Switch) HandleReceive(iface core.Interface, rawBytes []byte) {
 			}
 		}
 	} else {
+		// Flood: forward to all ports in same VLAN
 		for _, oface := range s.Interfaces {
 			port := oface.GetPortNumber()
 
@@ -95,7 +89,7 @@ func (s *Switch) HandleReceive(iface core.Interface, rawBytes []byte) {
 
 			config := s.VlanConfig[port]
 
-			if config.Mode == AccessMode && config.VlanID != vlanID {
+			if config.Mode == layer2.AccessMode && config.VlanID != vlanID {
 				continue
 			}
 

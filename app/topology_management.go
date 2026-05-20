@@ -5,6 +5,7 @@ import (
 	"magi/core"
 	"magi/devices"
 	"magi/errs"
+	"magi/layer2"
 	"magi/utils"
 	"sort"
 	"strings"
@@ -132,6 +133,28 @@ func (s *State) SetIp(deviceName string, port int, ipAddress string) error {
 		l3iface.IpAddress = utils.NormalizeIPv4Address(ipAddress)
 	}
 
+	return nil
+}
+
+func (s *State) SetVlan(switchName string, port int, mode string, vlanID int) error {
+	node := s.GetNode(switchName)
+	if node == nil {
+		return errs.ErrNodeNotFound
+	}
+
+	sw, ok := node.(*devices.Switch)
+	if !ok {
+		return errs.ErrNodeNotFound // or a more specific error
+	}
+
+	if port < 1 || port > sw.NumPorts {
+		return errs.ErrInterfaceNotFound
+	}
+
+	sw.VlanConfig[port] = layer2.VlanConfig{
+		Mode:   mode,
+		VlanID: vlanID,
+	}
 	return nil
 }
 func (s *State) Topology() string {

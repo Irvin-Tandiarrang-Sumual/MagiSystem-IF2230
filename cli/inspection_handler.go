@@ -7,7 +7,11 @@ import "fmt"
 Menampilkan Routing Table internal router.
 */
 func (c *CLI) HandleRoute(args []string) {
-
+	if len(args) < 1 {
+		fmt.Println("[Error] Penggunaan: <router> route")
+		return
+	}
+	fmt.Println(c.state.Route(args[0]))
 }
 
 /*
