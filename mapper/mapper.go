@@ -91,6 +91,7 @@ func ToRouterDTO(r *devices.Router) *dto.RouterDTO {
 			interfaces = append(interfaces, dto.L3InterfaceDTO{
 				Port:      l3.GetPortNumber(),
 				IpAddress: l3.IpAddress,
+				VlanID:    l3.VlanID,
 			})
 		}
 	}
@@ -122,6 +123,7 @@ func ToRouter(r *dto.RouterDTO) *devices.Router {
 			BaseInterface: core.NewBaseInterface(router, value.Port),
 			MacAddress:    utils.GenerateMacAddress(),
 			IpAddress:     value.IpAddress,
+			VlanID:        value.VlanID,
 		}
 		router.RegisterConnectedRoute(value.IpAddress, value.Port)
 	}

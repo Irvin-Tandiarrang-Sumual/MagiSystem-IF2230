@@ -71,6 +71,7 @@ type L3Interface struct {
 	*BaseInterface
 	MacAddress string
 	IpAddress  string
+	VlanID     int  // VLAN untuk interface ini (untuk inter-vlan routing)
 }
 
 func (i *L3Interface) Receive(rawBytes []byte) {
