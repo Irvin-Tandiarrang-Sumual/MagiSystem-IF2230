@@ -58,7 +58,34 @@ func (s *State) Link(endPointA string, endPointB string, delay int) error {
 
 	newLink := core.NewLink(ifaceA, ifaceB, delay)
 	s.AddNewLink(newLink)
+
+	// Auto-assign VLAN to endpoints based on switch port config
+	s.autoAssignVLAN(nodeA, portA, nodeB)
+	s.autoAssignVLAN(nodeB, portB, nodeA)
+
 	return nil
+}
+
+// autoAssignVLAN assigns VLAN to L3Interface based on connected switch port config
+// Only assigns if peer is a Switch with Access port config
+func (s *State) autoAssignVLAN(node core.Node, port int, peer core.Node) {
+	peerSwitch, ok := peer.(*devices.Switch)
+	if !ok {
+		return
+	}
+
+	config, exists := peerSwitch.VlanConfig[port]
+	if !exists || config.Mode != layer2.AccessMode || config.VlanID == 0 {
+		return
+	}
+
+	// Check if node has L3Interface at this port
+	l3iface, ok := node.GetInterfaceByPortNumber(port).(*core.L3Interface)
+	if !ok {
+		return
+	}
+
+	l3iface.VlanID = config.VlanID
 }
 
 func (s *State) Unlink(endPointA string, endPointB string) error {

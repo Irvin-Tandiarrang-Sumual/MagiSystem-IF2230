@@ -42,7 +42,7 @@ func (s *State) Ping(hostName string, targetIp string) string {
 		VersionIHL: 0x45,
 		TTL:        64,
 		Protocol:   1,
-		SourceIP:   utils.NormalizeIPv4Address(host.IpAddress),
+		SourceIP:   host.GetLocalIPv4(), // refactor
 		DestIP:     normalizedTargetIP,
 		Payload:    icmp.ToBytes(),
 	}

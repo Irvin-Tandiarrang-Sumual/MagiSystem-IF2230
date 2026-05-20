@@ -120,6 +120,12 @@ func (s *State) loadLinksHelper(links []dto.LinkDTO) error {
 		if !s.AddNewLink(link) {
 			return errs.ErrPortOccupied
 		}
+
+		// Auto-assign VLAN based on switch port config
+		nodeA := link.InterfaceA.GetNode()
+		nodeB := link.InterfaceB.GetNode()
+		s.autoAssignVLAN(nodeA, link.InterfaceA.GetPortNumber(), nodeB)
+		s.autoAssignVLAN(nodeB, link.InterfaceB.GetPortNumber(), nodeA)
 	}
 	return nil
 }
