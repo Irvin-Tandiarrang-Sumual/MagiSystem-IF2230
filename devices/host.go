@@ -1,15 +1,14 @@
 package devices
 
 import (
-	"fmt"
-	"strings"
 	"magi/core"
 	"magi/layer2"
 	"magi/layer3"
 	"magi/utils"
+	"strings"
 )
 
-const BroadcastMAC = "FF:FF:FF:FF:FF:FF"
+const BroadcastMAC = "ff:ff:ff:ff:ff:ff"
 
 type Host struct {
 	*core.BaseNode
@@ -114,47 +113,33 @@ func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
 }
 
 func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
-	fmt.Printf("[DEBUG] %s: HandleReceive called, type: %T\n", h.Name, inIface)
 
 	iface, ok := inIface.(*core.L3Interface)
 	if !ok {
-		fmt.Printf("[DEBUG] %s: Not L3Interface\n", h.Name)
 		return
 	}
 
-	fmt.Printf("[DEBUG] %s: Interface MAC: %s, IP: %s\n", h.Name, iface.MacAddress, iface.IpAddress)
-
 	frame := &layer2.EthernetFrame{}
 	frame.FromBytes(rawBytes)
-
-	fmt.Printf("[DEBUG] %s: Frame DstMac: %s, SrcMac: %s, EtherType: 0x%04X\n", h.Name, frame.DstMac, frame.SrcMac, frame.EtherType)
 
 	// Case-insensitive MAC comparison
 	frameDstMac := strings.ToLower(frame.DstMac)
 	ifaceMac := strings.ToLower(iface.MacAddress)
 	broadcastMac := strings.ToLower(BroadcastMAC)
 
-	fmt.Printf("[DEBUG] %s: Comparing DstMac '%s' vs our MAC '%s' vs Broadcast '%s'\n", h.Name, frameDstMac, ifaceMac, broadcastMac)
-
 	if frameDstMac != ifaceMac && frameDstMac != broadcastMac {
-		fmt.Println("[DEBUG] Frame not for us, dropping")
 		return
 	}
 
 	switch frame.EtherType {
 
 	case layer2.EtherTypeARP:
-		fmt.Printf("[DEBUG] %s: Received ARP frame\n", h.Name)
 		arp := &layer2.ARPMessage{}
 		arp.FromBytes(frame.Payload)
-
-		fmt.Printf("[DEBUG] %s: ARP - Opcode: %d, SenderIP: %s, TargetIP: %s\n", h.Name, arp.Opcode, arp.SenderIp, arp.TargetIp)
-		fmt.Printf("[DEBUG] %s: Our IP (GetLocalIPv4): %s\n", h.Name, h.GetLocalIPv4())
 
 		h.ARPCache.Insert(arp.SenderIp, arp.SenderMac)
 
 		if arp.Opcode == layer2.ARPRequest && arp.TargetIp == h.GetLocalIPv4() {
-			fmt.Printf("[DEBUG] %s: This is an ARP request for us, sending reply\n", h.Name)
 			reply := &layer2.ARPMessage{
 				Opcode:    layer2.ARPReply,
 				SenderMac: iface.MacAddress,
@@ -183,7 +168,6 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 					EtherType: layer2.EtherTypeIPv4,
 					Payload:   packet,
 				}
-
 				iface.Send(frame.ToBytes())
 			}
 		}
