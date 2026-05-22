@@ -80,7 +80,9 @@ func (s *State) TraceRoute(hostName string, targetIp string) string {
 	}
 
 	normalizedTargetIP := utils.NormalizeIPv4Address(targetIp)
-	lines := make([]string, 0, 8)
+	lines := make([]string, 0, 10)
+	lines = append(lines, fmt.Sprintf("%-10s %-18s %s", "No.", "IP Address", "RTT"))
+	lines = append(lines, fmt.Sprintf("%-10s %-18s %s", "---", "------------------", "----"))
 
 	for ttl := 1; ttl <= 8; ttl++ {
 		beforeReply := host.GetICMPEchoReplyCount(normalizedTargetIP)
@@ -96,13 +98,16 @@ func (s *State) TraceRoute(hostName string, targetIp string) string {
 			VersionIHL: 0x45,
 			TTL:        uint8(ttl),
 			Protocol:   1,
-			SourceIP:   utils.NormalizeIPv4Address(host.IpAddress),
+			SourceIP:   host.GetLocalIPv4(),
 			DestIP:     normalizedTargetIP,
 			Payload:    icmp.ToBytes(),
 		}
 
 		start := time.Now()
 		host.SendLayer3Packet(normalizedTargetIP, packet.ToBytes())
+
+		// Small delay to allow packet processing through the network
+		time.Sleep(10 * time.Millisecond)
 		rtt := float64(time.Since(start).Microseconds()) / 1000.0
 
 		if host.GetICMPEchoReplyCount(normalizedTargetIP) > beforeReply {
@@ -126,9 +131,9 @@ func (s *State) TraceRoute(hostName string, targetIp string) string {
 		}
 
 		if hop == "*" {
-			lines = append(lines, fmt.Sprintf("%d  *", ttl))
+			lines = append(lines, fmt.Sprintf("%-10d %-18s %.2fms", ttl, "*", rtt))
 		} else {
-			lines = append(lines, fmt.Sprintf("%d  %s  %.2fms", ttl, hop, rtt))
+			lines = append(lines, fmt.Sprintf("%-10d %-18s %.2fms", ttl, hop, rtt))
 		}
 
 		if stop {

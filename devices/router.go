@@ -1,6 +1,7 @@
 package devices
 
 import (
+	"fmt"
 	"magi/core"
 	"magi/layer2"
 	"magi/layer3"
@@ -71,17 +72,23 @@ func (r *Router) RegisterConnectedRoute(cidr string, outPort int) {
 
 // Longest Prefix Match
 func (r *Router) findRoute(destIP string) *layer3.RoutingTableEntry {
+
 	var best *layer3.RoutingTableEntry
 	bestPrefix := -1
 
 	for i := range r.RoutingTable {
 		entry := &r.RoutingTable[i]
-		if utils.IPInCIDR(destIP, entry.DestNetwork) {
+		cidr := fmt.Sprintf("%s/%d", entry.DestNetwork, entry.PrefixLen)
+		if utils.IPInCIDR(destIP, cidr) {
 			if entry.PrefixLen > bestPrefix {
 				best = entry
 				bestPrefix = entry.PrefixLen
 			}
 		}
+	}
+
+	if best != nil {
+	} else {
 	}
 
 	return best
@@ -109,6 +116,15 @@ func (r *Router) getLocalIPForPort(port int) string {
 	return utils.NormalizeIPv4Address(iface.IpAddress)
 }
 
+func (r *Router) getConnectedPort() int {
+	for port := range r.Interfaces {
+		if l3iface, ok := r.Interfaces[port].(*core.L3Interface); ok && l3iface.GetLink() != nil {
+			return port
+		}
+	}
+	return 0
+}
+
 func (r *Router) queuePacket(nextHopIP string, packet queuedPacket) {
 	r.Pending[nextHopIP] = append(r.Pending[nextHopIP], packet)
 }
@@ -120,9 +136,16 @@ func (r *Router) popQueued(nextHopIP string) []queuedPacket {
 }
 
 func (r *Router) sendARPRequest(outPort int, vlanID int, senderIP string, targetIP string) {
+
 	iface := r.GetInterface(outPort)
-	if iface == nil {
-		return
+	if iface == nil || iface.GetLink() == nil {
+		// Fall back to connected port for router-on-a-stick
+		connectedPort := r.getConnectedPort()
+		iface = r.GetInterface(connectedPort)
+		if iface == nil {
+			return
+		}
+		outPort = connectedPort
 	}
 
 	arp := &layer2.ARPMessage{
@@ -146,8 +169,14 @@ func (r *Router) sendARPRequest(outPort int, vlanID int, senderIP string, target
 
 func (r *Router) sendIPv4Frame(outPort int, vlanID int, dstMac string, payload []byte) {
 	iface := r.GetInterface(outPort)
-	if iface == nil {
-		return
+	if iface == nil || iface.GetLink() == nil {
+		// Fall back to connected port for router-on-a-stick
+		connectedPort := r.getConnectedPort()
+		iface = r.GetInterface(connectedPort)
+		if iface == nil {
+			return
+		}
+		outPort = connectedPort
 	}
 
 	frame := &layer2.EthernetFrame{
@@ -162,6 +191,7 @@ func (r *Router) sendIPv4Frame(outPort int, vlanID int, dstMac string, payload [
 }
 
 func (r *Router) resolveAndSend(outPort int, vlanID int, nextHopIP string, payload []byte) {
+
 	if mac, ok := r.ARPCache[nextHopIP]; ok {
 		r.sendIPv4Frame(outPort, vlanID, mac, payload)
 		return
@@ -268,6 +298,7 @@ func (r *Router) handleARP(iface *core.L3Interface, frame *layer2.EthernetFrame)
 }
 
 func (r *Router) handleLocalIP(inPort int, inVLAN int, packet *layer3.IPPacket) {
+
 	if packet.Protocol != layer3.IPProtocolICMP {
 		return
 	}

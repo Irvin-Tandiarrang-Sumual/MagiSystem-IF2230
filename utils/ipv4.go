@@ -241,5 +241,6 @@ func IPInCIDR(ip, cidr string) bool {
 		mask = ^uint32(0) << (32 - prefixLen)
 	}
 
-	return (ipUint & mask) == (netUint & mask)
+	result := (ipUint & mask) == (netUint & mask)
+	return result
 }

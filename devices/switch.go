@@ -17,7 +17,7 @@ harus di implement supaya dia bisa dianggap sebagai `Node`
 */
 type Switch struct {
 	*core.BaseNode
-	MacTable   map[string]int  // key: "vlan_id:mac" → port
+	MacTable   map[string]int // key: "vlan_id:mac" → port
 	VlanConfig map[int]layer2.VlanConfig
 	NumPorts   int
 }
@@ -44,7 +44,6 @@ func (s *Switch) HandleReceive(iface core.Interface, rawBytes []byte) {
 	frame.FromBytes(rawBytes)
 
 	inPort := iface.GetPortNumber()
-
 	srcMac := frame.SrcMac
 	dstMac := frame.DstMac
 
