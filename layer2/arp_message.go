@@ -22,41 +22,41 @@ const (
 )
 
 type ARPMessage struct {
-	opcode    uint16 // 1 : request, 2 : reply
-	senderMac string
-	senderIp  string
+	Opcode    uint16 // 1 : request, 2 : reply
+	SenderMac string
+	SenderIp  string
 
-	targetMac string
-	targetIp  string
+	TargetMac string
+	TargetIp  string
 }
 
 func (a *ARPMessage) ToBytes() []byte {
 	// Init array
 	data := make([]byte, 22)
-	binary.BigEndian.PutUint16(data[0:2], a.opcode)
+	binary.BigEndian.PutUint16(data[0:2], a.Opcode)
 
-	sMac, err1 := utils.MacStringToBytes(a.senderMac)
-	tMac, err2 := utils.MacStringToBytes(a.targetMac)
-	sIP, err3 := utils.IPv4StringToBytes(a.senderIp)
-	tIP, err4 := utils.IPv4StringToBytes(a.targetIp)
+	sMac, err1 := utils.MacStringToBytes(a.SenderMac)
+	tMac, err2 := utils.MacStringToBytes(a.TargetMac)
+	sIP, err3 := utils.IPv4StringToBytes(a.SenderIp)
+	tIP, err4 := utils.IPv4StringToBytes(a.TargetIp)
 
 	if err1 != nil {
-		fmt.Print("senderMac not valid")
+		fmt.Print("SenderMac not valid")
 		return nil
 	}
 
 	if err2 != nil {
-		fmt.Print("targetMac not valid")
+		fmt.Print("TargetMac not valid")
 		return nil
 	}
 
 	if err3 != nil {
-		fmt.Print("senderIp not valid")
+		fmt.Print("SenderIp not valid")
 		return nil
 	}
 
 	if err4 != nil {
-		fmt.Print("targetIp not valid")
+		fmt.Print("TargetIp not valid")
 		return nil
 	}
 
@@ -77,19 +77,19 @@ func (a *ARPMessage) ToBytes() []byte {
 
 func (a *ARPMessage) FromBytes(data []byte) error {
 	// hm
-	a.opcode = binary.BigEndian.Uint16(data[0:2])
+	a.Opcode = binary.BigEndian.Uint16(data[0:2])
 
 	// Sender MAC
-	a.senderMac = utils.MacBytesToString(data[2:8])
+	a.SenderMac = utils.MacBytesToString(data[2:8])
 
 	// Sender IP
-	a.senderIp = utils.IPv4BytesToString(data[8:12])
+	a.SenderIp = utils.IPv4BytesToString(data[8:12])
 
 	// Target MAC
-	a.targetMac = utils.MacBytesToString(data[12:18])
+	a.TargetMac = utils.MacBytesToString(data[12:18])
 
 	// Target IP
-	a.targetIp = utils.IPv4BytesToString(data[18:22])
+	a.TargetIp = utils.IPv4BytesToString(data[18:22])
 
 	return nil
 }

@@ -16,7 +16,7 @@ func GenerateMacAddress() string {
 			n := rand.N(256)
 
 			if i == 0 {
-				s.WriteString(fmt.Sprintf("%02x", n))
+				s.WriteString(fmt.Sprintf("%02x", n)) // Lowercase
 			} else {
 				s.WriteString(fmt.Sprintf(":%02x", n))
 			}
@@ -24,7 +24,6 @@ func GenerateMacAddress() string {
 		}
 		mac := s.String()
 		if _, exists := usedMacAddress[mac]; !exists {
-			// belom dipake artinya gas make ini, kalo ga ulg lagi
 			usedMacAddress[mac] = struct{}{}
 			return mac
 		}
@@ -59,7 +58,7 @@ func MacBytesToString(mac []byte) string {
 	parts := make([]string, 6)
 
 	for i, b := range mac {
-		parts[i] = fmt.Sprintf("%02X", b)
+		parts[i] = fmt.Sprintf("%02x", b)
 	}
 
 	return strings.Join(parts, ":")

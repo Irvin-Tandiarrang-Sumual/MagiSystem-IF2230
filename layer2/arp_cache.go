@@ -30,16 +30,20 @@ func (a *ARPCache) QueuePacket(ip string, data []byte) {
 	a.queue[ip] = append(a.queue[ip], data)
 }
 
+func (a *ARPCache) HasQueuedPackets(ip string) bool {
+	return len(a.queue[ip]) > 0
+}
+
 func (a *ARPCache) PopQueuedPackets(ip string) [][]byte {
 	packets := a.queue[ip]
 	delete(a.queue, ip)
 	return packets
 }
 
-func (a *ARPCache) Entries() map[string]string {
-	out := make(map[string]string)
-	for k, v := range a.table {
-		out[k] = v
+func (a *ARPCache) GetEntries() map[string]string {
+	entries := make(map[string]string, len(a.table))
+	for ip, mac := range a.table {
+		entries[ip] = mac
 	}
-	return out
+	return entries
 }

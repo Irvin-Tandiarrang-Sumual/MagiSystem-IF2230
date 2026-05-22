@@ -20,9 +20,10 @@ func NewLink(interfaceA Interface, interfaceB Interface, DelayMs int) *Link {
 }
 
 func (l *Link) Transmit(sender Interface, rawBytes []byte) {
-	// Melempar byte secara langsung ke ujung antarmuka kabel satunya
 	var receiver Interface
-	if sender == l.InterfaceA {
+
+	if l.InterfaceA.GetPortNumber() == sender.GetPortNumber() &&
+		l.InterfaceA.GetNode().GetName() == sender.GetNode().GetName() {
 		receiver = l.InterfaceB
 	} else {
 		receiver = l.InterfaceA

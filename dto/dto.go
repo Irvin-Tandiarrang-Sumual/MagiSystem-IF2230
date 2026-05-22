@@ -36,6 +36,7 @@ type RouterDTO struct {
 type L3InterfaceDTO struct {
 	Port      int    `json:"port"`
 	IpAddress string `json:"ip_address"`
+	VlanID    int    `json:"vlan_id,omitempty"`
 }
 
 type RoutingTableEntryDTO struct {

@@ -1,15 +1,142 @@
 package app
 
+import (
+	"fmt"
+	"magi/devices"
+	"magi/layer3"
+	"magi/utils"
+	"strings"
+	"time"
+)
+
 /*
 Notes: masih belom tahu si perlu return atau engga h3h3
 */
 
 func (s *State) Ping(hostName string, targetIp string) string {
-	return "hai"
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	// Validate target IP
+	normalizedTargetIP := utils.NormalizeIPv4Address(targetIp)
+	if _, valid := utils.IPv4ToUint32(normalizedTargetIP); !valid {
+		return fmt.Sprintf("Invalid IP address: %s", targetIp)
+	}
+	before := host.GetICMPEchoReplyCount(normalizedTargetIP)
+	eventBefore := host.GetICMPEventCount()
+
+	icmp := &layer3.ICMPMessage{
+		Type:    layer3.ICMPTypeEchoRequest,
+		Code:    0,
+		Payload: []byte("ping"),
+	}
+
+	packet := &layer3.IPPacket{
+		VersionIHL: 0x45,
+		TTL:        64,
+		Protocol:   1,
+		SourceIP:   host.GetLocalIPv4(), // refactor
+		DestIP:     normalizedTargetIP,
+		Payload:    icmp.ToBytes(),
+	}
+
+	start := time.Now()
+	host.SendLayer3Packet(normalizedTargetIP, packet.ToBytes())
+	rtt := time.Since(start)
+
+	after := host.GetICMPEchoReplyCount(normalizedTargetIP)
+	if after > before {
+		return fmt.Sprintf("Reply from %s: bytes=%d time=%.2fms", normalizedTargetIP, len(icmp.Payload), float64(rtt.Microseconds())/1000.0)
+	}
+
+	for _, event := range host.GetICMPEventsFrom(eventBefore) {
+		if event.Type == layer3.ICMPTypeDestinationUnreachable {
+			return fmt.Sprintf("Reply from %s: Destination Unreachable", event.SourceIP)
+		}
+		if event.Type == layer3.ICMPTypeTimeExceeded {
+			return fmt.Sprintf("Reply from %s: Time Exceeded", event.SourceIP)
+		}
+	}
+
+	return fmt.Sprintf("Request timed out for %s", normalizedTargetIP)
 }
 
 func (s *State) TraceRoute(hostName string, targetIp string) string {
-	return "hai 2"
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	normalizedTargetIP := utils.NormalizeIPv4Address(targetIp)
+	lines := make([]string, 0, 8)
+
+	for ttl := 1; ttl <= 8; ttl++ {
+		beforeReply := host.GetICMPEchoReplyCount(normalizedTargetIP)
+		beforeEvents := host.GetICMPEventCount()
+
+		icmp := &layer3.ICMPMessage{
+			Type:    layer3.ICMPTypeEchoRequest,
+			Code:    0,
+			Payload: []byte("trace"),
+		}
+
+		packet := &layer3.IPPacket{
+			VersionIHL: 0x45,
+			TTL:        uint8(ttl),
+			Protocol:   1,
+			SourceIP:   utils.NormalizeIPv4Address(host.IpAddress),
+			DestIP:     normalizedTargetIP,
+			Payload:    icmp.ToBytes(),
+		}
+
+		start := time.Now()
+		host.SendLayer3Packet(normalizedTargetIP, packet.ToBytes())
+		rtt := float64(time.Since(start).Microseconds()) / 1000.0
+
+		if host.GetICMPEchoReplyCount(normalizedTargetIP) > beforeReply {
+			lines = append(lines, fmt.Sprintf("%d  %s  %.2fms", ttl, normalizedTargetIP, rtt))
+			break
+		}
+
+		events := host.GetICMPEventsFrom(beforeEvents)
+		hop := "*"
+		stop := false
+		for _, event := range events {
+			if event.Type == layer3.ICMPTypeTimeExceeded {
+				hop = event.SourceIP
+				break
+			}
+			if event.Type == layer3.ICMPTypeDestinationUnreachable {
+				hop = event.SourceIP + " !N"
+				stop = true
+				break
+			}
+		}
+
+		if hop == "*" {
+			lines = append(lines, fmt.Sprintf("%d  *", ttl))
+		} else {
+			lines = append(lines, fmt.Sprintf("%d  %s  %.2fms", ttl, hop, rtt))
+		}
+
+		if stop {
+			break
+		}
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 func (s *State) TcpConnect(hostName string, targetIp string, portNumber int) string {
