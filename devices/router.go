@@ -19,14 +19,14 @@ type queuedPacket struct {
 type Router struct {
 	*core.BaseNode
 	RoutingTable []layer3.RoutingTableEntry
-	ARPSolver    *layer2.ARPSolver
+	ARPCache    *layer2.ARPCache
 }
 
 func NewRouter(name string) *Router {
 	r := &Router{
 		BaseNode:     core.NewBaseNode(name),
 		RoutingTable: []layer3.RoutingTableEntry{},
-		ARPSolver:    layer2.NewARPSolver(),
+		ARPCache:    layer2.NewARPCache(),
 	}
 
 	for i := 1; i <= 4; i++ {
@@ -147,12 +147,12 @@ func (r *Router) sendIPv4Frame(outPort int, vlanID int, dstMac string, payload [
 }
 
 func (r *Router) resolveAndSend(outPort int, vlanID int, nextHopIP string, payload []byte) {
-	if mac, ok := r.ARPSolver.Lookup(nextHopIP); ok {
+	if mac, ok := r.ARPCache.Lookup(nextHopIP); ok {
 		r.sendIPv4Frame(outPort, vlanID, mac, payload)
 		return
 	}
 
-	shouldSendARP := r.ARPSolver.QueuePacket(nextHopIP, outPort, vlanID, payload)
+	shouldSendARP := r.ARPCache.QueuePacket(nextHopIP, outPort, vlanID, payload)
 	
     if shouldSendARP {
 		iface := r.GetInterface(outPort)
@@ -230,13 +230,13 @@ func (r *Router) handleARP(iface *core.L3Interface, frame *layer2.EthernetFrame)
 	arp := &layer2.ARPMessage{}
 	arp.FromBytes(frame.Payload)
 
-	r.ARPSolver.Insert(arp.SenderIp, arp.SenderMac)
+	r.ARPCache.Insert(arp.SenderIp, arp.SenderMac)
 
 	if arp.Opcode == layer2.ARPRequest && arp.TargetIp == utils.NormalizeIPv4Address(iface.IpAddress) {
         replyBytes := layer2.GenerateARPReply(iface.MacAddress, utils.NormalizeIPv4Address(iface.IpAddress), arp.SenderMac, arp.SenderIp, frame.VlanId)
 		iface.Send(replyBytes)
 	} else if arp.Opcode == layer2.ARPReply {
-		for _, pkt := range r.ARPSolver.PopQueuedPackets(arp.SenderIp) {
+		for _, pkt := range r.ARPCache.PopQueuedPackets(arp.SenderIp) {
 			r.sendIPv4Frame(pkt.OutPort, pkt.VlanID, arp.SenderMac, pkt.Payload)
 		}
 	}

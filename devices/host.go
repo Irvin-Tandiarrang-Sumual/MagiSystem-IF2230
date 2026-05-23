@@ -15,7 +15,7 @@ type Host struct {
 	*core.BaseNode
 	IpAddress        string // CIDR format: "192.168.1.10/24"
 	Gateway          string
-	ARPSolver        *layer2.ARPSolver
+	ARPCache        *layer2.ARPCache
 	ProtocolHandlers map[uint8]layer3.ProtocolHandler
 }
 
@@ -34,7 +34,7 @@ func NewHost(name string) *Host {
 		BaseNode:         core.NewBaseNode(name),
 		IpAddress:        "0.0.0.0/0",
 		Gateway:          "0.0.0.0",
-		ARPSolver:        layer2.NewARPSolver(),
+		ARPCache:        layer2.NewARPCache(),
 		ProtocolHandlers: make(map[uint8]layer3.ProtocolHandler),
 	}
 	h.RegisterProtocolHandler(layer3.IPProtocolICMP, layer3.NewICMPHandler())
@@ -77,10 +77,10 @@ func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
 		nextHopIP = h.Gateway
 	}
 
-	macAddress, exist := h.ARPSolver.Lookup(nextHopIP)
+	macAddress, exist := h.ARPCache.Lookup(nextHopIP)
 
 	if !exist {
-		shouldSendARP := h.ARPSolver.QueuePacket(nextHopIP, 1, 0, l3Bytes)
+		shouldSendARP := h.ARPCache.QueuePacket(nextHopIP, 1, 0, l3Bytes)
 		
 		if shouldSendARP {
 			reqBytes := layer2.GenerateARPRequest(iface.MacAddress, h.GetLocalIPv4(), nextHopIP, 0)
@@ -122,14 +122,14 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 	case layer2.EtherTypeARP:
 		arp := &layer2.ARPMessage{}
 		arp.FromBytes(frame.Payload)
-		h.ARPSolver.Insert(arp.SenderIp, arp.SenderMac)
+		h.ARPCache.Insert(arp.SenderIp, arp.SenderMac)
 
 		if arp.Opcode == layer2.ARPRequest && arp.TargetIp == h.GetLocalIPv4() {
 			replyBytes := layer2.GenerateARPReply(iface.MacAddress, h.GetLocalIPv4(), arp.SenderMac, arp.SenderIp, frame.VlanId)
 			iface.Send(replyBytes)
 		} else if arp.Opcode == layer2.ARPReply {
-			// Ambil paket dari queue ARPSolver
-			packets := h.ARPSolver.PopQueuedPackets(arp.SenderIp)
+			// Ambil paket dari queue ARPCache
+			packets := h.ARPCache.PopQueuedPackets(arp.SenderIp)
 
 			for _, pkt := range packets {
 				forwardFrame := &layer2.EthernetFrame{

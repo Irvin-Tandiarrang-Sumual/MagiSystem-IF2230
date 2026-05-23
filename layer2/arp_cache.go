@@ -8,32 +8,32 @@ type QueuedPacket struct {
 }
 
 // Dapat digunakan oleh Host & Router
-type ARPSolver struct {
+type ARPCache struct {
 	cache   map[string]string
 	pending map[string][]QueuedPacket
 }
 
-func NewARPSolver() *ARPSolver {
-	return &ARPSolver{
+func NewARPCache() *ARPCache {
+	return &ARPCache{
 		cache:   make(map[string]string),
 		pending: make(map[string][]QueuedPacket),
 	}
 }
 
 // Mengecek apakah MAC Address sudah ada di cache
-func (s *ARPSolver) Lookup(ip string) (string, bool) {
+func (s *ARPCache) Lookup(ip string) (string, bool) {
 	mac, exists := s.cache[ip]
 	return mac, exists
 }
 
 // Memasukkan data pemetaan IP ke MAC baru ke dalam cache
-func (s *ARPSolver) Insert(ip, mac string) {
+func (s *ARPCache) Insert(ip, mac string) {
 	s.cache[ip] = mac
 }
 
 // Menambahkan paket ke antrean. 
 // Mengembalikan true jika antrean pertama (sehingga perangkat perlu mengirim ARP Request).
-func (s *ARPSolver) QueuePacket(ip string, port int, vlanID int, payload []byte) bool {
+func (s *ARPCache) QueuePacket(ip string, port int, vlanID int, payload []byte) bool {
 	isFirst := len(s.pending[ip]) == 0
 	s.pending[ip] = append(s.pending[ip], QueuedPacket{
 		OutPort: port,
@@ -44,7 +44,7 @@ func (s *ARPSolver) QueuePacket(ip string, port int, vlanID int, payload []byte)
 }
 
 // Mengambil seluruh paket yang tertahan untuk IP tertentu lalu menghapusnya dari memori
-func (s *ARPSolver) PopQueuedPackets(ip string) []QueuedPacket {
+func (s *ARPCache) PopQueuedPackets(ip string) []QueuedPacket {
 	packets := s.pending[ip]
 	delete(s.pending, ip)
 	return packets
@@ -93,6 +93,6 @@ func GenerateARPReply(localMac, localIp, targetMac, targetIp string, vlanId int)
 }
 
 // Mengembalikan salinan/referensi dari tabel ARP saat ini
-func (s *ARPSolver) GetTable() map[string]string {
+func (s *ARPCache) GetTable() map[string]string {
 	return s.cache
 }
