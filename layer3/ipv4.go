@@ -53,31 +53,16 @@ func (p *IPPacket) BuildHeader(includeChecksum bool) []byte {
 	return header
 }
 
-// For header checksum validation
-func Checksum16(data []byte) uint16 {
-	var sum uint32
-	for i := 0; i < len(data)-1; i += 2 {
-		sum += uint32(binary.BigEndian.Uint16(data[i : i+2])) // Treat as big-endian 16-bit words
-	}
-	if len(data)%2 == 1 {
-		sum += uint32(data[len(data)-1]) << 8 // Pad last byte if odd length
-	}
-	for sum>>16 != 0 { // Handle carry (extra bit)
-		sum = (sum & 0xFFFF) + (sum >> 16)
-	}
-	return ^uint16(sum)
-}
-
 // RecomputeChecksum recalculates the TotalLen and Checksum fields based on the current header and payload.
 func (p *IPPacket) RecomputeChecksum() {
 	p.TotalLen = uint16(p.HeaderLength() + len(p.Payload))
 	p.Checksum = 0
-	p.Checksum = Checksum16(p.BuildHeader(false))
+	p.Checksum = utils.Checksum16(p.BuildHeader(false))
 }
 
 func (p *IPPacket) IsChecksumValid() bool {
 	header := p.BuildHeader(true)
-	return Checksum16(header) == 0 // Build again and if 0 then true
+	return utils.Checksum16(header) == 0 // Build again and if 0 then true
 }
 
 func (p *IPPacket) ToBytes() []byte { // Your basic turn to bytes ahh function
