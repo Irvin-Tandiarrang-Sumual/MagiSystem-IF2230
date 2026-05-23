@@ -88,7 +88,7 @@ func (s *State) Arp(deviceName string) string {
 
 	switch device := node.(type) {
 	case *devices.Host:
-		entries := device.ARPCache.GetEntries()
+		entries := device.ARPSolver.GetTable()
 		if len(entries) == 0 {
 			return fmt.Sprintf("ARP cache %s kosong", deviceName)
 		}
@@ -110,12 +110,14 @@ func (s *State) Arp(deviceName string) string {
 		return strings.TrimSuffix(sb.String(), "\n")
 
 	case *devices.Router:
-		if len(device.ARPCache) == 0 {
+		arpTable := device.ARPSolver.GetTable()
+
+		if len(arpTable) == 0 {
 			return fmt.Sprintf("ARP cache %s kosong", deviceName)
 		}
 
-		ips := make([]string, 0, len(device.ARPCache))
-		for ip := range device.ARPCache {
+		ips := make([]string, 0, len(arpTable))
+		for ip := range arpTable {
 			ips = append(ips, ip)
 		}
 		sort.Strings(ips)
@@ -126,7 +128,7 @@ func (s *State) Arp(deviceName string) string {
 		sb.WriteString(fmt.Sprintf("%-20s %-20s %-10s\n", "------------------",
 			"------------------", "--------"))
 		for _, ip := range ips {
-			sb.WriteString(fmt.Sprintf("%-20s %-20s\n", ip, device.ARPCache[ip]))
+			sb.WriteString(fmt.Sprintf("%-20s %-20s\n", ip, arpTable[ip]))
 		}
 		return strings.TrimSuffix(sb.String(), "\n")
 

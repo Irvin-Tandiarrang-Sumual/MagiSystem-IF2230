@@ -19,16 +19,14 @@ type queuedPacket struct {
 type Router struct {
 	*core.BaseNode
 	RoutingTable []layer3.RoutingTableEntry
-	ARPCache     map[string]string
-	Pending      map[string][]queuedPacket
+	ARPSolver    *layer2.ARPSolver
 }
 
 func NewRouter(name string) *Router {
 	r := &Router{
 		BaseNode:     core.NewBaseNode(name),
 		RoutingTable: []layer3.RoutingTableEntry{},
-		ARPCache:     make(map[string]string),
-		Pending:      make(map[string][]queuedPacket),
+		ARPSolver:    layer2.NewARPSolver(),
 	}
 
 	for i := 1; i <= 4; i++ {
@@ -125,48 +123,6 @@ func (r *Router) getConnectedPort() int {
 	return 0
 }
 
-func (r *Router) queuePacket(nextHopIP string, packet queuedPacket) {
-	r.Pending[nextHopIP] = append(r.Pending[nextHopIP], packet)
-}
-
-func (r *Router) popQueued(nextHopIP string) []queuedPacket {
-	packets := r.Pending[nextHopIP]
-	delete(r.Pending, nextHopIP)
-	return packets
-}
-
-func (r *Router) sendARPRequest(outPort int, vlanID int, senderIP string, targetIP string) {
-
-	iface := r.GetInterface(outPort)
-	if iface == nil || iface.GetLink() == nil {
-		// Fall back to connected port for router-on-a-stick
-		connectedPort := r.getConnectedPort()
-		iface = r.GetInterface(connectedPort)
-		if iface == nil {
-			return
-		}
-		outPort = connectedPort
-	}
-
-	arp := &layer2.ARPMessage{
-		Opcode:    layer2.ARPRequest,
-		SenderMac: iface.MacAddress,
-		SenderIp:  senderIP,
-		TargetMac: "00:00:00:00:00:00",
-		TargetIp:  targetIP,
-	}
-
-	frame := &layer2.EthernetFrame{
-		DstMac:    BroadcastMAC,
-		SrcMac:    iface.MacAddress,
-		EtherType: layer2.EtherTypeARP,
-		VlanId:    vlanID,
-		Payload:   arp.ToBytes(),
-	}
-
-	iface.Send(frame.ToBytes())
-}
-
 func (r *Router) sendIPv4Frame(outPort int, vlanID int, dstMac string, payload []byte) {
 	iface := r.GetInterface(outPort)
 	if iface == nil || iface.GetLink() == nil {
@@ -191,21 +147,26 @@ func (r *Router) sendIPv4Frame(outPort int, vlanID int, dstMac string, payload [
 }
 
 func (r *Router) resolveAndSend(outPort int, vlanID int, nextHopIP string, payload []byte) {
-
-	if mac, ok := r.ARPCache[nextHopIP]; ok {
+	if mac, ok := r.ARPSolver.Lookup(nextHopIP); ok {
 		r.sendIPv4Frame(outPort, vlanID, mac, payload)
 		return
 	}
 
-	r.queuePacket(nextHopIP, queuedPacket{
-		outPort:  outPort,
-		vlanID:   vlanID,
-		targetIP: nextHopIP,
-		payload:  payload,
-	})
-
-	if len(r.Pending[nextHopIP]) == 1 {
-		r.sendARPRequest(outPort, vlanID, r.getLocalIPForPort(outPort), nextHopIP)
+	shouldSendARP := r.ARPSolver.QueuePacket(nextHopIP, outPort, vlanID, payload)
+	
+    if shouldSendARP {
+		iface := r.GetInterface(outPort)
+		if iface == nil || iface.GetLink() == nil {
+			connectedPort := r.getConnectedPort()
+			iface = r.GetInterface(connectedPort)
+			if iface == nil {
+				return
+			}
+			outPort = connectedPort
+		}
+		
+        reqBytes := layer2.GenerateARPRequest(iface.MacAddress, r.getLocalIPForPort(outPort), nextHopIP, vlanID)
+		iface.Send(reqBytes)
 	}
 }
 
@@ -269,30 +230,14 @@ func (r *Router) handleARP(iface *core.L3Interface, frame *layer2.EthernetFrame)
 	arp := &layer2.ARPMessage{}
 	arp.FromBytes(frame.Payload)
 
-	r.ARPCache[arp.SenderIp] = arp.SenderMac
+	r.ARPSolver.Insert(arp.SenderIp, arp.SenderMac)
 
 	if arp.Opcode == layer2.ARPRequest && arp.TargetIp == utils.NormalizeIPv4Address(iface.IpAddress) {
-		reply := &layer2.ARPMessage{
-			Opcode:    layer2.ARPReply,
-			SenderMac: iface.MacAddress,
-			SenderIp:  utils.NormalizeIPv4Address(iface.IpAddress),
-			TargetMac: arp.SenderMac,
-			TargetIp:  arp.SenderIp,
-		}
-
-		replyFrame := &layer2.EthernetFrame{
-			DstMac:    arp.SenderMac,
-			SrcMac:    iface.MacAddress,
-			EtherType: layer2.EtherTypeARP,
-			VlanId:    frame.VlanId,
-			Payload:   reply.ToBytes(),
-		}
-		iface.Send(replyFrame.ToBytes())
-	}
-
-	if arp.Opcode == layer2.ARPReply {
-		for _, packet := range r.popQueued(arp.SenderIp) {
-			r.sendIPv4Frame(packet.outPort, packet.vlanID, arp.SenderMac, packet.payload)
+        replyBytes := layer2.GenerateARPReply(iface.MacAddress, utils.NormalizeIPv4Address(iface.IpAddress), arp.SenderMac, arp.SenderIp, frame.VlanId)
+		iface.Send(replyBytes)
+	} else if arp.Opcode == layer2.ARPReply {
+		for _, pkt := range r.ARPSolver.PopQueuedPackets(arp.SenderIp) {
+			r.sendIPv4Frame(pkt.OutPort, pkt.VlanID, arp.SenderMac, pkt.Payload)
 		}
 	}
 }

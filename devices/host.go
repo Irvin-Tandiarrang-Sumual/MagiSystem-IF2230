@@ -15,7 +15,7 @@ type Host struct {
 	*core.BaseNode
 	IpAddress        string // CIDR format: "192.168.1.10/24"
 	Gateway          string
-	ARPCache         *layer2.ARPCache
+	ARPSolver        *layer2.ARPSolver
 	ProtocolHandlers map[uint8]layer3.ProtocolHandler
 }
 
@@ -34,7 +34,7 @@ func NewHost(name string) *Host {
 		BaseNode:         core.NewBaseNode(name),
 		IpAddress:        "0.0.0.0/0",
 		Gateway:          "0.0.0.0",
-		ARPCache:         layer2.NewARPCache(),
+		ARPSolver:        layer2.NewARPSolver(),
 		ProtocolHandlers: make(map[uint8]layer3.ProtocolHandler),
 	}
 	h.RegisterProtocolHandler(layer3.IPProtocolICMP, layer3.NewICMPHandler())
@@ -77,31 +77,15 @@ func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
 		nextHopIP = h.Gateway
 	}
 
-	macAddress, exist := h.ARPCache.Lookup(nextHopIP)
+	macAddress, exist := h.ARPSolver.Lookup(nextHopIP)
 
 	if !exist {
-		shouldSendARP := !h.ARPCache.HasQueuedPackets(nextHopIP)
-		h.ARPCache.QueuePacket(nextHopIP, l3Bytes)
-		if !shouldSendARP {
-			return
+		shouldSendARP := h.ARPSolver.QueuePacket(nextHopIP, 1, 0, l3Bytes)
+		
+		if shouldSendARP {
+			reqBytes := layer2.GenerateARPRequest(iface.MacAddress, h.GetLocalIPv4(), nextHopIP, 0)
+			iface.Send(reqBytes)
 		}
-
-		arp := &layer2.ARPMessage{
-			Opcode:    layer2.ARPRequest,
-			SenderMac: iface.MacAddress,
-			SenderIp:  h.GetLocalIPv4(),
-			TargetMac: "00:00:00:00:00:00",
-			TargetIp:  nextHopIP,
-		}
-
-		frame := &layer2.EthernetFrame{
-			DstMac:    BroadcastMAC,
-			SrcMac:    iface.MacAddress,
-			EtherType: layer2.EtherTypeARP,
-			Payload:   arp.ToBytes(),
-		}
-
-		iface.Send(frame.ToBytes())
 		return
 	}
 
@@ -138,39 +122,24 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 	case layer2.EtherTypeARP:
 		arp := &layer2.ARPMessage{}
 		arp.FromBytes(frame.Payload)
-
-		h.ARPCache.Insert(arp.SenderIp, arp.SenderMac)
+		h.ARPSolver.Insert(arp.SenderIp, arp.SenderMac)
 
 		if arp.Opcode == layer2.ARPRequest && arp.TargetIp == h.GetLocalIPv4() {
-			reply := &layer2.ARPMessage{
-				Opcode:    layer2.ARPReply,
-				SenderMac: iface.MacAddress,
-				SenderIp:  h.GetLocalIPv4(),
-				TargetMac: arp.SenderMac,
-				TargetIp:  arp.SenderIp,
-			}
+			replyBytes := layer2.GenerateARPReply(iface.MacAddress, h.GetLocalIPv4(), arp.SenderMac, arp.SenderIp, frame.VlanId)
+			iface.Send(replyBytes)
+		} else if arp.Opcode == layer2.ARPReply {
+			// Ambil paket dari queue ARPSolver
+			packets := h.ARPSolver.PopQueuedPackets(arp.SenderIp)
 
-			replyFrame := &layer2.EthernetFrame{
-				DstMac:    arp.SenderMac,
-				SrcMac:    iface.MacAddress,
-				EtherType: layer2.EtherTypeARP,
-				Payload:   reply.ToBytes(),
-			}
-
-			iface.Send(replyFrame.ToBytes())
-		}
-
-		if arp.Opcode == layer2.ARPReply {
-			packets := h.ARPCache.PopQueuedPackets(arp.SenderIp)
-
-			for _, packet := range packets {
-				frame := &layer2.EthernetFrame{
+			for _, pkt := range packets {
+				forwardFrame := &layer2.EthernetFrame{
 					DstMac:    arp.SenderMac,
 					SrcMac:    iface.MacAddress,
 					EtherType: layer2.EtherTypeIPv4,
-					Payload:   packet,
+					VlanId:    pkt.VlanID,
+					Payload:   pkt.Payload,
 				}
-				iface.Send(frame.ToBytes())
+				iface.Send(forwardFrame.ToBytes())
 			}
 		}
 	case layer2.EtherTypeIPv4:
