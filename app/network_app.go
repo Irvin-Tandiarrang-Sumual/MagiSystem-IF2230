@@ -198,3 +198,24 @@ func (s *State) HttpServerStop(hostName string) string {
 func (s *State) DhcpDiscover(hostName string) string {
 	return "hai 7"
 }
+
+// GetTCPHandler retrieves TCP handler from a host
+func (s *State) GetTCPHandler(hostName string) *layer4.TCPHandler {
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return nil
+	}
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return nil
+	}
+	handler, exists := host.ProtocolHandlers[layer3.IPProtocolTCP]
+	if !exists {
+		return nil
+	}
+	tcpHandler, ok := handler.(*layer4.TCPHandler)
+	if !ok {
+		return nil
+	}
+	return tcpHandler
+}
