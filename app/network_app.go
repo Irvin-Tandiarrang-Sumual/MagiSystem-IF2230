@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"magi/devices"
 	"magi/layer3"
+	"magi/layer4"
 	"magi/utils"
 	"strings"
 	"time"
@@ -144,8 +145,42 @@ func (s *State) TraceRoute(hostName string, targetIp string) string {
 	return strings.Join(lines, "\n")
 }
 
-func (s *State) TcpConnect(hostName string, targetIp string, portNumber int) string {
-	return "hai 3"
+func (s *State) TcpConnect(hostName string, targetIP string, portNumber int) (string, error) {
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return "", fmt.Errorf("Host %s not found", hostName)
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return "", fmt.Errorf("Host %s is not a host", hostName)
+	}
+
+	// Get TCP handler from protocol handlers
+	handler, exists := host.ProtocolHandlers[layer3.IPProtocolTCP]
+	if !exists {
+		return "", fmt.Errorf("TCP not registered on %s", hostName)
+	}
+
+	tcpHandler, ok := handler.(*layer4.TCPHandler)
+	if !ok {
+		return "", fmt.Errorf("Invalid TCP handler type on %s", hostName)
+	}
+
+	// Connect them together
+	result, err := tcpHandler.InitiateConnect(
+		host,
+		host.GetLocalIPv4(),
+		targetIP,
+		12345, // Masih hardcoded, diubah nanti dulu (?)
+		uint16(portNumber),
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return result, nil
 }
 
 func (s *State) HttpGet(hostName string, url string) string {
