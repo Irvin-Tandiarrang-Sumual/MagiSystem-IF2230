@@ -185,7 +185,34 @@ func (s *State) TcpConnect(hostName string, targetIP string, portNumber int) (st
 }
 
 func (s *State) HttpGet(hostName string, url string) string {
-	return "hai 4"
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+
+	_, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	target := strings.TrimSpace(url)
+	target = strings.TrimPrefix(target, "http://")
+	target = strings.TrimPrefix(target, "https://")
+	if idx := strings.Index(target, "/"); idx >= 0 {
+		target = target[:idx]
+	}
+	target = utils.NormalizeIPv4Address(target)
+
+	if _, valid := utils.IPv4ToUint32(target); !valid {
+		return fmt.Sprintf("HTTP GET belum mendukung URL domain langsung: %s", url)
+	}
+
+	result, err := s.TcpConnect(hostName, target, 80)
+	if err != nil {
+		return fmt.Sprintf("HTTP GET gagal (TCP connect ke %s:80): %v", target, err)
+	}
+
+	return fmt.Sprintf("HTTP GET placeholder: koneksi TCP ke %s:80 berhasil (%s). Implementasi request/response HTTP belum tersedia.", target, result)
 }
 
 func (s *State) HttpServerStart(hostName string, fileName string) string {

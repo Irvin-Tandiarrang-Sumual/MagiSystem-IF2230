@@ -63,7 +63,12 @@ E.g., H1 http_get www.internet.com
 (Meminta halaman web statis)
 */
 func (c *CLI) HandleHttpGet(args []string) {
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan: <host> http_get <url|ip>")
+		return
+	}
 
+	fmt.Println(c.state.HttpGet(args[0], args[1]))
 }
 
 /*
