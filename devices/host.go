@@ -4,6 +4,7 @@ import (
 	"magi/core"
 	"magi/layer2"
 	"magi/layer3"
+	"magi/layer4"
 	"magi/utils"
 	"strings"
 )
@@ -37,6 +38,7 @@ func NewHost(name string) *Host {
 		ProtocolHandlers: make(map[uint8]layer3.ProtocolHandler),
 	}
 	h.RegisterProtocolHandler(layer3.IPProtocolICMP, layer3.NewICMPHandler())
+	h.RegisterProtocolHandler(layer3.IPProtocolTCP, layer4.NewTCPHandler())
 
 	// Initialize default interface: An assumption that host only have one by default
 	h.Interfaces[1] = &core.L3Interface{
