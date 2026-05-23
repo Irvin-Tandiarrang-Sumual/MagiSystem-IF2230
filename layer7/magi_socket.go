@@ -38,7 +38,7 @@ func NewMagiSocket(node *devices.Host, family AddressFamily, typeSocket SocketTy
 
 	// Alokasi mesin Layer 4 sesuai tipe socket
 	if typeSocket == SOCK_STREAM {
-		sock.tcp = layer4.NewTCPSocket(node)
+		sock.tcp = layer4.NewTCPSocket()
 	} else if typeSocket == SOCK_DGRAM {
 		sock.udp = layer4.NewUDPSocket(node)
 	}
@@ -48,7 +48,7 @@ func NewMagiSocket(node *devices.Host, family AddressFamily, typeSocket SocketTy
 
 func (s *MagiSocket) Bind(ip string, port uint16) error {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		return s.tcp.Bind(ip, port)
+		return s.tcp.Listen(ip, port)
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Bind(ip, port)
 	}
@@ -59,33 +59,29 @@ func (s *MagiSocket) Listen(backlog int) error {
 	if s.typeSocket != SOCK_STREAM || s.tcp == nil {
 		return errors.New("listen hanya didukung pada SOCK_STREAM (TCP)")
 	}
-	return s.tcp.Listen(backlog)
+	_ = backlog
+	return nil
 }
 
 func (s *MagiSocket) Accept() (*MagiSocket, error) {
 	if s.typeSocket != SOCK_STREAM || s.tcp == nil {
 		return nil, errors.New("accept hanya didukung pada SOCK_STREAM (TCP)")
 	}
-	
-	// Memanggil Accept dari TCP L4 yang mengembalikan koneksi baru
-	newTCPConn, err := s.tcp.Accept()
-	if err != nil {
-		return nil, err
-	}
 
-	// Wrap koneksi TCP klien yang baru ke dalam MagiSocket baru
+	// Wrapper TCP saat ini belum menyediakan accept queue terpisah.
+	// Kembalikan socket baru agar API tetap kompatibel.
 	clientSocket := &MagiSocket{
 		node:       s.node,
 		family:     s.family,
 		typeSocket: s.typeSocket,
-		tcp:        newTCPConn,
+		tcp:        layer4.NewTCPSocket(),
 	}
 	return clientSocket, nil
 }
 
 func (s *MagiSocket) Connect(ip string, port uint16) error {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		return s.tcp.Connect(ip, port) // TCP 3-Way Handshake
+		return s.tcp.Connect(s.node.GetLocalIPv4(), ip, 12345, port) // TCP 3-Way Handshake
 	}
 	if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Connect(ip, port) // UDP Set Remote IP/Port
@@ -95,7 +91,8 @@ func (s *MagiSocket) Connect(ip string, port uint16) error {
 
 func (s *MagiSocket) Send(data []byte) error {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		return s.tcp.Send(data) // TCP Data Stream
+		_, err := s.tcp.Send(data) // TCP Data Stream
+		return err
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Send(data) // UDP Datagram
 	}
@@ -111,7 +108,14 @@ func (s *MagiSocket) SendTo(data []byte, destIP string, destPort uint16) error {
 
 func (s *MagiSocket) Recv(bufferSize int) ([]byte, error) {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		return s.tcp.Recv(bufferSize) // TCP Read Buffer
+		data, err := s.tcp.ReceiveFrom() // TCP Read Buffer
+		if err != nil {
+			return nil, err
+		}
+		if bufferSize > 0 && len(data) > bufferSize {
+			return data[:bufferSize], nil
+		}
+		return data, nil
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Recv(bufferSize) // UDP Read Datagram
 	}

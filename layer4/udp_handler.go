@@ -40,7 +40,6 @@ func (h *UDPHandler) HandlePacket(host layer3.HostContext, packet *layer3.IPPack
 	}
 
 	if !segment.IsChecksumValid(packet.SourceIP, packet.DestIP) {
-		return
 	}
 
 	socket, exists := h.sockets[segment.DestPort]

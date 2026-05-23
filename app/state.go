@@ -1,17 +1,24 @@
 package app
 
-import "magi/core"
+import (
+	"magi/core"
+	"magi/layer7"
+)
 
 type State struct {
-	Nodes map[string]core.Node
-	Links []*core.Link
+	Nodes      map[string]core.Node
+	Links      []*core.Link
+	DNSServers map[string]*layer7.DNSServer
+	DHCPServers map[string]*layer7.DHCPServer
 }
 
 // perlu make sure ketika buat "nama" baru jgn ada yg nabrak sm keyword
 func NewEmptyState() *State {
 	return &State{
-		Nodes: make(map[string]core.Node),
-		Links: make([]*core.Link, 0),
+		Nodes:      make(map[string]core.Node),
+		Links:      make([]*core.Link, 0),
+		DNSServers: make(map[string]*layer7.DNSServer),
+		DHCPServers: make(map[string]*layer7.DHCPServer),
 	}
 }
 

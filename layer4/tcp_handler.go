@@ -100,11 +100,8 @@ func (h *TCPHandler) FindOrCreateSocket(srcIP, dstIP string, srcPort, dstPort ui
 
 	// Listener exists - create child socket for this connection
 	s := m.CreateSocket()
-	s.localIP, s.localPort = dstIP, dstPort
+	_ = s.Listen(dstIP, dstPort)
 	s.remoteIP, s.remotePort = srcIP, srcPort
-	s.seqNum = generateISN()
-	s.state = TCP_STATE_SYN_RCVD
-	s.expectedAck = s.seqNum + 1
 
 	// Register the new connection
 	m.RegisterConnection(ConnectionKey{

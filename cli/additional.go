@@ -14,6 +14,9 @@ func (c *CLI) HandleHelp(args []string) {
 	fmt.Println("  <host> tcp_connect <ip> <port>    : Melakukan TCP Handshake")
 	fmt.Println("  <host> http_get <url>             : Meminta halaman web statis")
 	fmt.Println("  <host> http_server start [file]   : Menjalankan web server")
+	fmt.Println("  <host> dns_server start           : Menjalankan DNS server")
+	fmt.Println("  <host> dhcp_server start          : Menjalankan DHCP server")
+	fmt.Println("  <host> dns_resolve <ip> <domain>  : Melakukan query DNS ke server")
 	fmt.Println("  <host> http_server stop           : Mematikan web server")
 	fmt.Println("  <host> dhcp_discover              : Meminta alokasi IP otomatis")
 

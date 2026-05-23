@@ -59,6 +59,9 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"tcp_connect":   c.HandleTcpConnect,
 		"http_get":      c.HandleHttpGet,
 		"http_server":   c.HandleHttpServer,
+		"dns_server":    c.HandleDnsServer,
+		"dhcp_server":   c.HandleDhcpServer,
+		"dns_resolve":   c.HandleDnsResolve,
 		"dhcp_discover": c.HandleDhcpDiscover,
 		// inspeksi entitas
 		"route": c.HandleRoute,

@@ -196,6 +196,76 @@ func (s *State) HttpServerStop(hostName string) string {
 	return "hai 6"
 }
 
+func (s *State) DnsServerStart(hostName string) string {
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	if _, exists := s.DNSServers[hostName]; exists {
+		return fmt.Sprintf("DNS server pada %s sudah aktif", hostName)
+	}
+
+	server, err := layer7.NewDNSServer(host, nil)
+	if err != nil {
+		return fmt.Sprintf("DNS server gagal dijalankan: %v", err)
+	}
+
+	s.DNSServers[hostName] = server
+
+	return fmt.Sprintf("DNS server aktif di %s:53 dengan %d record", host.GetLocalIPv4(), len(server.Domains()))
+}
+
+func (s *State) DhcpServerStart(hostName string) string {
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	if _, exists := s.DHCPServers[hostName]; exists {
+		return fmt.Sprintf("DHCP server pada %s sudah aktif", hostName)
+	}
+
+	server, err := layer7.NewDHCPServer(host, nil)
+	if err != nil {
+		return fmt.Sprintf("DHCP server gagal dijalankan: %v", err)
+	}
+
+	s.DHCPServers[hostName] = server
+
+	return fmt.Sprintf("DHCP server aktif di %s:67", host.GetLocalIPv4())
+}
+
+func (s *State) DnsResolve(hostName string, serverIP string, domain string) string {
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	client := layer7.NewDNSClient(host, serverIP)
+	resolvedIP, err := client.Resolve(domain)
+	if err != nil {
+		return fmt.Sprintf("DNS resolve gagal: %v", err)
+	}
+
+	return fmt.Sprintf("%s -> %s", domain, resolvedIP)
+}
+
 func (s *State) DhcpDiscover(hostName string) string {
 	node, exists := s.Nodes[hostName]
 	if !exists {

@@ -82,6 +82,37 @@ func (c *CLI) HandleHttpServer(args []string) {
 }
 
 /*
+<host> dns_server start
+E.g., H1 dns_server start (Menjalankan DNS server sederhana)
+*/
+func (c *CLI) HandleDnsServer(args []string) {
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan: <host> dns_server start")
+		return
+	}
+
+	if args[1] != "start" {
+		fmt.Println("[Error] Penggunaan: <host> dns_server start")
+		return
+	}
+
+	fmt.Println(c.state.DnsServerStart(args[0]))
+}
+
+/*
+<host> dns_resolve <server_ip> <domain>
+E.g., H2 dns_resolve 192.168.1.10 www.magi.com (Meminta resolusi DNS)
+*/
+func (c *CLI) HandleDnsResolve(args []string) {
+	if len(args) < 3 {
+		fmt.Println("[Error] Penggunaan: <host> dns_resolve <server_ip> <domain>")
+		return
+	}
+
+	fmt.Println(c.state.DnsResolve(args[0], args[1], args[2]))
+}
+
+/*
 <host> dhcp_discover
 E.g., H3 dhcp_discover (Meminta alokasi IP otomatis)
 */
@@ -93,4 +124,22 @@ func (c *CLI) HandleDhcpDiscover(args []string) {
 
 	fmt.Println(c.state.DhcpDiscover(args[0]))
 
+}
+
+/*
+<host> dhcp_server start
+E.g., H1 dhcp_server start (Menjalankan DHCP server sederhana)
+*/
+func (c *CLI) HandleDhcpServer(args []string) {
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan: <host> dhcp_server start")
+		return
+	}
+
+	if args[1] != "start" {
+		fmt.Println("[Error] Penggunaan: <host> dhcp_server start")
+		return
+	}
+
+	fmt.Println(c.state.DhcpServerStart(args[0]))
 }
