@@ -86,5 +86,11 @@ func (c *CLI) HandleHttpServer(args []string) {
 E.g., H3 dhcp_discover (Meminta alokasi IP otomatis)
 */
 func (c *CLI) HandleDhcpDiscover(args []string) {
+	if len(args) < 1 {
+		fmt.Println("[Error] Penggunaan: <host> dhcp_discover")
+		return
+	}
+
+	fmt.Println(c.state.DhcpDiscover(args[0]))
 
 }

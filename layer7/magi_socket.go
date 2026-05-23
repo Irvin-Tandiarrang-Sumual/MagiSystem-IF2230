@@ -102,6 +102,13 @@ func (s *MagiSocket) Send(data []byte) error {
 	return errors.New("tipe soket tidak valid")
 }
 
+func (s *MagiSocket) SendTo(data []byte, destIP string, destPort uint16) error {
+	if s.typeSocket == SOCK_DGRAM && s.udp != nil {
+		return s.udp.SendTo(data, destIP, destPort)
+	}
+	return errors.New("SendTo hanya didukung pada SOCK_DGRAM (UDP)")
+}
+
 func (s *MagiSocket) Recv(bufferSize int) ([]byte, error) {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
 		return s.tcp.Recv(bufferSize) // TCP Read Buffer
@@ -109,6 +116,12 @@ func (s *MagiSocket) Recv(bufferSize int) ([]byte, error) {
 		return s.udp.Recv(bufferSize) // UDP Read Datagram
 	}
 	return nil, errors.New("tipe soket tidak valid")
+}
+
+func (s *MagiSocket) SetUDPReceiveHandler(handler func(payload []byte, srcIP string, srcPort uint16)) {
+	if s.typeSocket == SOCK_DGRAM && s.udp != nil {
+		s.udp.SetReceiveHandler(handler)
+	}
 }
 
 func (s *MagiSocket) Close() error {

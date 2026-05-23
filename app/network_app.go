@@ -5,6 +5,7 @@ import (
 	"magi/devices"
 	"magi/layer3"
 	"magi/layer4"
+	"magi/layer7"
 	"magi/utils"
 	"strings"
 	"time"
@@ -196,7 +197,27 @@ func (s *State) HttpServerStop(hostName string) string {
 }
 
 func (s *State) DhcpDiscover(hostName string) string {
-	return "hai 7"
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	client := layer7.NewDHCPClient(host)
+	offeredIP, err := client.Discover()
+	if err != nil {
+		return fmt.Sprintf("DHCP discovery gagal: %v", err)
+	}
+
+	if err := s.SetIp(hostName, 1, offeredIP+"/24"); err != nil {
+		return fmt.Sprintf("DHCP discovery berhasil, set IP gagal: %v", err)
+	}
+
+	return fmt.Sprintf("DHCP berhasil: %s mendapatkan IP %s/24", hostName, offeredIP)
 }
 
 // GetTCPHandler retrieves TCP handler from a host

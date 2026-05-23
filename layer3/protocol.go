@@ -11,6 +11,7 @@ const (
 type HostContext interface { // Interact with Host without using host idk
 	GetLocalIPv4() string                           // Get the local IP address of the host (for reply packets)
 	SendIPPacket(targetIP string, packet *IPPacket) // Send an IP packet to the target IP (Host will handle ARP resolution and next hop logic)
+	SendBroadcastIPPacket(packet *IPPacket)         // Send an IP packet using Ethernet broadcast
 }
 
 type ProtocolHandler interface {

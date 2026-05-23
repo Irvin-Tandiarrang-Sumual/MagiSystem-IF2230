@@ -1,6 +1,7 @@
 package devices
 
 import (
+	"fmt"
 	"magi/core"
 	"magi/layer2"
 	"magi/layer3"
@@ -39,6 +40,7 @@ func NewHost(name string) *Host {
 	}
 	h.RegisterProtocolHandler(layer3.IPProtocolICMP, layer3.NewICMPHandler())
 	h.RegisterProtocolHandler(layer3.IPProtocolTCP, layer4.NewTCPHandler())
+	h.RegisterProtocolHandler(layer3.IPProtocolUDP, layer4.NewUDPHandler())
 
 	// Initialize default interface: An assumption that host only have one by default
 	h.Interfaces[1] = &core.L3Interface{
@@ -64,6 +66,21 @@ func (h *Host) GetCIDR() string {
 
 func (h *Host) SendIPPacket(targetIP string, packet *layer3.IPPacket) {
 	h.SendLayer3Packet(targetIP, packet.ToBytes())
+}
+
+func (h *Host) SendBroadcastIPPacket(packet *layer3.IPPacket) {
+	iface := h.GetInterface(1)
+	if iface == nil {
+		return
+	}
+
+	frame := &layer2.EthernetFrame{
+		DstMac:    BroadcastMAC,
+		SrcMac:    iface.MacAddress,
+		EtherType: layer2.EtherTypeIPv4,
+		Payload:   packet.ToBytes(),
+	}
+	iface.Send(frame.ToBytes())
 }
 
 func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
@@ -152,7 +169,7 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 			return
 		}
 
-		if packet.DestIP != h.GetLocalIPv4() {
+		if packet.DestIP != h.GetLocalIPv4() && packet.DestIP != "255.255.255.255" {
 			return
 		}
 
@@ -163,6 +180,34 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 
 		handler.HandlePacket(h, packet)
 	}
+}
+
+func (h *Host) RegisterUDPSocket(socket *layer4.UDPSocket) error {
+	handler, exists := h.ProtocolHandlers[layer3.IPProtocolUDP]
+	if !exists {
+		return fmt.Errorf("UDP handler not registered on %s", h.GetName())
+	}
+
+	udpHandler, ok := handler.(*layer4.UDPHandler)
+	if !ok {
+		return fmt.Errorf("invalid UDP handler type on %s", h.GetName())
+	}
+
+	return udpHandler.RegisterSocket(socket)
+}
+
+func (h *Host) UnregisterUDPSocket(port uint16) {
+	handler, exists := h.ProtocolHandlers[layer3.IPProtocolUDP]
+	if !exists {
+		return
+	}
+
+	udpHandler, ok := handler.(*layer4.UDPHandler)
+	if !ok {
+		return
+	}
+
+	udpHandler.UnregisterSocket(port)
 }
 
 func (h *Host) GetICMPEchoReplyCount(sourceIP string) int {
