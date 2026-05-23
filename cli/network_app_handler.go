@@ -1,6 +1,9 @@
 package cli
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
 /*
 <host> ping <ip>
@@ -30,7 +33,28 @@ E.g., H1 tcp_connect 192.168.1.11 80
 (Melakukan TCP Handshake)
 */
 func (c *CLI) HandleTcpConnect(args []string) {
+	if len(args) < 3 {
+		fmt.Println("[Error] Penggunaan: <host> tcp_connect <ip> <port>")
+		return
+	}
+	ip := args[1]
+	port, err := strconv.Atoi(args[2])
+	if err != nil {
+		fmt.Printf("[Error] Port tidak valid: %s\n", args[2])
+		return
+	}
+	result, err := c.state.TcpConnect(args[0], ip, port)
+	if err != nil {
+		fmt.Printf("[Error] %v\n", err)
+		return
+	}
+	fmt.Println(result)
 
+	// Show TCP logs
+	handler := c.state.GetTCPHandler(args[0])
+	if handler != nil {
+		fmt.Println(handler.FormatLogs())
+	}
 }
 
 /*
