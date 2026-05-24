@@ -5,6 +5,7 @@ import (
 	"magi/errs"
 	"strconv"
 	"strings"
+	"os"
 )
 
 /*
@@ -177,4 +178,123 @@ func (c *CLI) HandleVlanSet(args []string) {
 			fmt.Printf("[System] VLAN config pada port %d switch %s dihapus\n", port, switchName)
 		}
 	}
+}
+
+func (c *CLI) HandleTopologyView(args []string) {
+	filename := "topology.html"
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Printf("[Error] Gagal membuat file visualisasi: %v\n", err)
+		return
+	}
+	defer file.Close()
+
+	// Kumpulkan Data Nodes
+	var nodesData []string
+	for name, node := range c.state.Nodes {
+		nodeType := strings.ToLower(node.GetType())
+		
+		// Kustomisasi visual tiap device
+		shape := "dot"
+		color := "#97C2FC"
+		
+		if nodeType == "router" {
+			shape = "diamond"
+			color = "#FF9999"
+		} else if strings.Contains(nodeType, "switch") {
+			shape = "square"
+			color = "#99FF99"
+		} else if nodeType == "host" {
+			shape = "ellipse"
+		}
+
+		// Format string JSON untuk Vis.js
+		nodesData = append(nodesData, fmt.Sprintf(`{id: "%s", label: "%s\n(%s)", shape: "%s", color: "%s"}`, name, name, node.GetType(), shape, color))
+	}
+
+	// Kumpulkan Data Links
+	var edgesData []string
+	for _, link := range c.state.Links {
+		nodeA := link.InterfaceA.GetNode().GetName()
+		nodeB := link.InterfaceB.GetNode().GetName()
+		delay := link.DelayMs
+		
+		// Format edge + delay
+		edgesData = append(edgesData, fmt.Sprintf(`{from: "%s", to: "%s", label: "%dms", font: {align: 'middle'}}`, nodeA, nodeB, delay))
+	}
+
+	// Susun HTML Template
+	htmlTemplate := `<!DOCTYPE html>
+<html>
+<head>
+    <title>MAGI System | Topology Visualizer</title>
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style type="text/css">
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #1e1e1e; color: white; text-align: center; margin: 0; padding: 20px;}
+        h2 { color: #58a6ff; }
+        #mynetwork {
+            width: 90%%;
+            height: 700px;
+            margin: auto;
+            border: 2px solid #444;
+            border-radius: 10px;
+            background-color: #2d2d2d;
+        }
+    </style>
+</head>
+<body>
+    <h2>MAGI System - Topology Visualizer</h2>
+    <p>Silakan drag perangkat. Scroll untok zoom in / out view.</p>
+    <div id="mynetwork"></div>
+
+    <script type="text/javascript">
+        // Inject data dari Golang
+        var nodes = new vis.DataSet([
+            %s
+        ]);
+
+        var edges = new vis.DataSet([
+            %s
+        ]);
+
+        var container = document.getElementById('mynetwork');
+        var data = {
+            nodes: nodes,
+            edges: edges
+        };
+        
+        var options = {
+            physics: {
+                enabled: true,
+                barnesHut: { springLength: 200 },
+                stabilization: {
+                    enabled: true,
+                    iterations: 150 // Sebarkan node di awal agar tidak saling menumpuk
+                }
+            },
+            edges: { smooth: false, width: 2, color: '#888' },
+            nodes: { font: { color: 'white', face: 'monospace' }, borderWidth: 2 }
+        };
+        
+        var network = new vis.Network(container, data, options);
+
+        // [TRIK KUNCI]: Matikan physics engine setelah render awal selesai!
+        // Ini akan membuat node diam di tempat seperti benda padat.
+        network.on("stabilizationIterationsDone", function () {
+            network.setOptions( { physics: false } );
+        });
+    </script>
+</body>
+</html>`
+
+	finalHTML := fmt.Sprintf(htmlTemplate, strings.Join(nodesData, ",\n"), strings.Join(edgesData, ",\n"))
+	
+	_, err = file.WriteString(finalHTML)
+	if err != nil {
+		fmt.Printf("[Error] Gagal menulis ke file html: %v\n", err)
+		return
+	}
+
+	fmt.Printf("[System] Visualisasi topologi interaktif berhasil di-generate!\n")
+	fmt.Printf("[System] Silakan buka file 'topology.html' di browser Anda.\n")
 }

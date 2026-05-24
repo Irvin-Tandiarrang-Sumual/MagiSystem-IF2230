@@ -73,6 +73,7 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"link":     c.HandleLink,
 		"unlink":   c.HandleUnlink,
 		"topology": c.HandleTopology,
+		"topology_view": c.HandleTopologyView,
 		"save":     c.HandleSave,
 		"load":     c.HandleLoad,
 		// additional
