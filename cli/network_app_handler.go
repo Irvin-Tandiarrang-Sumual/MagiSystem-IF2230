@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 /*
@@ -82,8 +83,24 @@ E.g., H1 http_server stop (Mematikan web server)
 */
 
 func (c *CLI) HandleHttpServer(args []string) {
-	// punya 2 mode, start sm si stop
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan: <host> http_server start|stop")
+		return
+	}
 
+	action := strings.ToLower(args[1])
+	switch action {
+	case "start":
+		var file string
+		if len(args) >= 3 {
+			file = args[2]
+		}
+		fmt.Println(c.state.HttpServerStart(args[0], file))
+	case "stop":
+		fmt.Println(c.state.HttpServerStop(args[0]))
+	default:
+		fmt.Println("[Error] Penggunaan: <host> http_server start|stop")
+	}
 }
 
 /*

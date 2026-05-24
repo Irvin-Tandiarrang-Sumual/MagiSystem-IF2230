@@ -2,6 +2,7 @@ package layer4
 
 import (
 	"magi/errs"
+	"sync"
 )
 
 // ## - No securityyyyyyyyyyyyyyy
@@ -24,6 +25,9 @@ type TCPSocket struct {
 
 	// Reassembly buffer or queue for out-of-order segments
 	rcvBuffer *ReassemblyBuffer
+
+	// accepted marks whether a listening child socket has been returned by Accept
+	accepted bool
 }
 
 const (
@@ -53,6 +57,7 @@ func NewTCPSocket() *TCPSocket {
 type ReassemblyBuffer struct {
 	segments map[uint32][]uint8
 	nextSeq  uint32
+	mu       sync.Mutex
 }
 
 func NewReassemblyBuffer(initialSeq uint32) *ReassemblyBuffer {
@@ -64,6 +69,9 @@ func NewReassemblyBuffer(initialSeq uint32) *ReassemblyBuffer {
 
 // Add stores a segment and returns any contiguous data available for delivery
 func (rb *ReassemblyBuffer) Add(seqNum uint32, data []uint8) []uint8 {
+	rb.mu.Lock()
+	defer rb.mu.Unlock()
+
 	// Ignore duplicates
 	if seqNum < rb.nextSeq {
 		return nil
@@ -73,7 +81,7 @@ func (rb *ReassemblyBuffer) Add(seqNum uint32, data []uint8) []uint8 {
 	rb.segments[seqNum] = data
 
 	// Reassemble contiguous data
-	return rb.reassemble()
+	return nil
 }
 
 // reassemble extracts all contiguous data from buffer
@@ -110,14 +118,26 @@ func (rb *ReassemblyBuffer) reassemble() []uint8 {
 	return result
 }
 
+// GetContiguous returns any contiguous data available without modifying the buffer state beyond normal reassembly.
+func (rb *ReassemblyBuffer) GetContiguous() []uint8 {
+	rb.mu.Lock()
+	defer rb.mu.Unlock()
+	data := rb.reassemble()
+	return data
+}
+
 func (rb *ReassemblyBuffer) GetNextExpected() uint32 { return rb.nextSeq }
 
 func (rb *ReassemblyBuffer) Reset(initialSeq uint32) {
+	rb.mu.Lock()
+	defer rb.mu.Unlock()
 	rb.segments = make(map[uint32][]uint8)
 	rb.nextSeq = initialSeq
 }
 
 func (rb *ReassemblyBuffer) HasGap() bool {
+	rb.mu.Lock()
+	defer rb.mu.Unlock()
 	if len(rb.segments) == 0 {
 		return false
 	}
@@ -186,7 +206,7 @@ func (s *TCPSocket) ReceiveFrom() ([]uint8, error) {
 	}
 
 	// Get all contiguous data from buffer
-	data := s.rcvBuffer.Add(0, nil)
+	data := s.rcvBuffer.GetContiguous()
 	if len(data) == 0 && !s.rcvBuffer.HasGap() {
 		return nil, errs.ErrNoDataAvailable
 	}
@@ -194,7 +214,7 @@ func (s *TCPSocket) ReceiveFrom() ([]uint8, error) {
 }
 
 // Transition: ESTABLISHED -> FINWAIT_1 (active close), or CLOSEWAIT -> LAST_ACK (passive close)
-func (s *TCPSocket) Close() error {
+func (s *TCPSocket) Close(m *TCPSocketManager) error {
 	switch s.state {
 	case TCP_STATE_ESTABLISHED:
 		s.state = TCP_STATE_FINWAIT_1
@@ -205,6 +225,8 @@ func (s *TCPSocket) Close() error {
 	default:
 		return errs.ErrCannotClose
 	}
+	key := ConnectionKey{SrcIP: s.localIP, SrcPort: s.localPort, DstIP: s.remoteIP, DstPort: s.remotePort}
+    m.UnregisterConnection(key)
 	return nil
 }
 
@@ -227,7 +249,9 @@ func (s *TCPSocket) CreateACK(ackNum uint32) *TCPSegment {
 }
 
 // Getters for socket state and addresses
-func (s *TCPSocket) GetState() string { return s.state }
-func (s *TCPSocket) IsConnected() bool { return s.state == TCP_STATE_ESTABLISHED }
-func (s *TCPSocket) GetLocalAddr() (string, uint16) { return s.localIP, s.localPort }
+func (s *TCPSocket) GetState() string                { return s.state }
+func (s *TCPSocket) IsConnected() bool               { return s.state == TCP_STATE_ESTABLISHED }
+func (s *TCPSocket) GetLocalAddr() (string, uint16)  { return s.localIP, s.localPort }
 func (s *TCPSocket) GetRemoteAddr() (string, uint16) { return s.remoteIP, s.remotePort }
+func (s *TCPSocket) IsAccepted() bool                { return s.accepted }
+func (s *TCPSocket) MarkAccepted()                   { s.accepted = true }

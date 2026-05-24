@@ -42,6 +42,9 @@ func (h *TCPHandler) HandlePacket(host layer3.HostContext, packet *layer3.IPPack
 
 	// Find or create socket for this segment
 	socket := h.FindOrCreateSocket(srcIP, dstIP, seg.SrcPort, seg.DestPort)
+	if socket == nil {
+		return
+	}
 
 	// No listener exists - connection refused, send RST
 	if socket == nil {
@@ -84,10 +87,13 @@ func (h *TCPHandler) FindOrCreateSocket(srcIP, dstIP string, srcPort, dstPort ui
 	m := h.manager
 
 	// Check existing bidirectional connection
-	if s := m.FindByDest(dstIP, dstPort, srcPort, srcIP); s != nil {
-		return s
-	}
-	if s := m.FindByDest(srcIP, srcPort, dstPort, dstIP); s != nil {
+	s := m.FindByDest(dstIP, dstPort, srcPort, srcIP)
+	if s != nil {
+		// Jika socket sudah CLOSED, jangan dipakai lagi
+        if s.state == TCP_STATE_CLOSED {
+            m.UnregisterConnection(ConnectionKey{SrcIP: dstIP, SrcPort: dstPort, DstIP: srcIP, DstPort: srcPort})
+            return nil // Paksa buat socket baru
+        }
 		return s
 	}
 
@@ -99,14 +105,14 @@ func (h *TCPHandler) FindOrCreateSocket(srcIP, dstIP string, srcPort, dstPort ui
 	}
 
 	// Listener exists - create child socket for this connection
-	s := m.CreateSocket()
+	s = m.CreateSocket()
 	_ = s.Listen(dstIP, dstPort)
 	s.remoteIP, s.remotePort = srcIP, srcPort
 
-	// Register the new connection
+	// Register the new connection using the reverse key (server->client)
 	m.RegisterConnection(ConnectionKey{
-		SrcIP: srcIP, SrcPort: srcPort,
-		DstIP: dstIP, DstPort: dstPort,
+		SrcIP: dstIP, SrcPort: dstPort,
+		DstIP: srcIP, DstPort: srcPort,
 	}, s)
 
 	return s
@@ -130,17 +136,18 @@ func (h *TCPHandler) InitiateConnect(host layer3.HostContext, localIP, remoteIP 
 	h.LogStateChange(socket, TCP_STATE_CLOSED, TCP_STATE_SYN_SENT, syn)
 	syn.RecomputeChecksum(localIP, remoteIP)
 
+	// Add to manager BEFORE sending SYN to avoid race where server processes SYN
+	// before the client connection is registered
+	h.manager.RegisterConnection(
+		ConnectionKey{SrcIP: localIP, SrcPort: localPort, DstIP: remoteIP, DstPort: remotePort},
+		socket,
+	)
+
 	// Send SYN segment
 	host.SendIPPacket(remoteIP, &layer3.IPPacket{
 		VersionIHL: 0x45, TTL: 64, Protocol: layer3.IPProtocolTCP,
 		SourceIP: localIP, DestIP: remoteIP, Payload: syn.ToBytes(),
 	})
-
-	// Add to manager
-	h.manager.RegisterConnection(
-		ConnectionKey{SrcIP: localIP, SrcPort: localPort, DstIP: remoteIP, DstPort: remotePort},
-		socket,
-	)
 
 	return fmt.Sprintf("TCP: %s:%d -> %s:%d\nState: %s\nSeqNum: %d",
 		localIP, localPort, remoteIP, remotePort, socket.state, socket.seqNum), nil

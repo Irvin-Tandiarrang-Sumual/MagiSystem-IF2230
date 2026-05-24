@@ -45,6 +45,10 @@ func (s *TCPSocket) HandleListen(seg *TCPSegment) *TCPSegment {
 		s.remotePort = seg.SrcPort
 		irs := seg.SeqNum
 		s.expectedAck = irs + 1
+		// Initialize receive buffer expected sequence to peer's next sequence
+		if s.rcvBuffer != nil {
+			s.rcvBuffer.Reset(irs + 1)
+		}
 		s.seqNum = generateISN()
 		s.state = TCP_STATE_SYN_RCVD
 		return &TCPSegment{
@@ -64,11 +68,19 @@ func (s *TCPSocket) HandleSynSent(seg *TCPSegment) *TCPSegment {
 	if seg.HasFlag(TCP_FLAG_SYN) && seg.HasFlag(TCP_FLAG_ACK) && seg.AckNum == s.expectedAck {
 		s.expectedAck = seg.SeqNum + 1
 		s.seqNum = seg.AckNum
+
+		if s.rcvBuffer != nil {
+			s.rcvBuffer.Reset(seg.SeqNum + 1)
+		}
+
 		s.state = TCP_STATE_ESTABLISHED
 		return s.CreateACK(seg.SeqNum + 1)
 	}
 	if seg.HasFlag(TCP_FLAG_SYN) && !seg.HasFlag(TCP_FLAG_ACK) {
 		s.expectedAck = seg.SeqNum + 1
+		if s.rcvBuffer != nil {
+			s.rcvBuffer.Reset(seg.SeqNum + 1)
+		}
 		s.state = TCP_STATE_SYN_RCVD
 		return s.CreateACK(seg.SeqNum + 1)
 	}

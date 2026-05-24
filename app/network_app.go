@@ -207,20 +207,45 @@ func (s *State) HttpGet(hostName string, url string) string {
 		return fmt.Sprintf("HTTP GET belum mendukung URL domain langsung: %s", url)
 	}
 
-	result, err := s.TcpConnect(hostName, target, 80)
-	if err != nil {
-		return fmt.Sprintf("HTTP GET gagal (TCP connect ke %s:80): %v", target, err)
-	}
+	host := node.(*devices.Host)
 
-	return fmt.Sprintf("HTTP GET placeholder: koneksi TCP ke %s:80 berhasil (%s). Implementasi request/response HTTP belum tersedia.", target, result)
+	resp, err := layer7.HttpGet(host, target, "/")
+	if err != nil {
+		return fmt.Sprintf("HTTP GET gagal: %v", err)
+	}
+	return resp
 }
 
 func (s *State) HttpServerStart(hostName string, fileName string) string {
-	return "hai 5"
+	node, exists := s.Nodes[hostName]
+	if !exists {
+		return fmt.Sprintf("host %s tidak ditemukan", hostName)
+	}
+	host, ok := node.(*devices.Host)
+	if !ok {
+		return fmt.Sprintf("%s bukan host", hostName)
+	}
+
+	if _, exists := s.HTTPServers[hostName]; exists {
+		return fmt.Sprintf("HTTP server pada %s sudah aktif", hostName)
+	}
+
+	server, err := layer7.NewHTTPServer(host)
+	if err != nil {
+		return fmt.Sprintf("HTTP server gagal dijalankan: %v", err)
+	}
+	server.Start()
+	s.HTTPServers[hostName] = server
+	return fmt.Sprintf("HTTP server aktif di %s:80", host.GetLocalIPv4())
 }
 
 func (s *State) HttpServerStop(hostName string) string {
-	return "hai 6"
+	if srv, ok := s.HTTPServers[hostName]; ok {
+		srv.Stop()
+		delete(s.HTTPServers, hostName)
+		return fmt.Sprintf("HTTP server di %s dihentikan", hostName)
+	}
+	return fmt.Sprintf("HTTP server pada %s tidak aktif", hostName)
 }
 
 func (s *State) DnsServerStart(hostName string) string {

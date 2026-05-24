@@ -3,7 +3,9 @@ package layer7
 import (
 	"errors"
 	"magi/devices"
+	"magi/layer3"
 	"magi/layer4"
+	"time"
 )
 
 type AddressFamily int
@@ -48,7 +50,15 @@ func NewMagiSocket(node *devices.Host, family AddressFamily, typeSocket SocketTy
 
 func (s *MagiSocket) Bind(ip string, port uint16) error {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		return s.tcp.Listen(ip, port)
+		if err := s.tcp.Listen(ip, port); err != nil {
+			return err
+		}
+
+		// Register listener in TCP handler manager so incoming SYNs are accepted
+		if h, ok := s.node.ProtocolHandlers[layer3.IPProtocolTCP].(*layer4.TCPHandler); ok {
+			_ = h.GetManager().RegisterListener(ip, port, s.tcp)
+		}
+		return nil
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Bind(ip, port)
 	}
@@ -68,31 +78,84 @@ func (s *MagiSocket) Accept() (*MagiSocket, error) {
 		return nil, errors.New("accept hanya didukung pada SOCK_STREAM (TCP)")
 	}
 
-	// Wrapper TCP saat ini belum menyediakan accept queue terpisah.
-	// Kembalikan socket baru agar API tetap kompatibel.
-	clientSocket := &MagiSocket{
-		node:       s.node,
-		family:     s.family,
-		typeSocket: s.typeSocket,
-		tcp:        layer4.NewTCPSocket(),
+	handler, ok := s.node.ProtocolHandlers[layer3.IPProtocolTCP].(*layer4.TCPHandler)
+	if !ok {
+		return nil, errors.New("TCP handler tidak tersedia pada host")
 	}
-	return clientSocket, nil
+
+	manager := handler.GetManager()
+	listenIP, listenPort := s.tcp.GetLocalAddr()
+
+	for attempts := 0; attempts < 200; attempts++ {
+		sockets := manager.GetAllSockets()
+		for _, sock := range sockets {
+			if sock == s.tcp {
+				continue
+			}
+			lip, lport := sock.GetLocalAddr()
+			
+			if sock.IsAccepted() {
+				continue
+			}
+			if lip == listenIP && lport == listenPort && sock.IsConnected() {
+				sock.MarkAccepted()
+				return &MagiSocket{node: s.node, family: s.family, typeSocket: s.typeSocket, tcp: sock}, nil
+			}
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+
+	return nil, errors.New("accept timeout")
 }
 
 func (s *MagiSocket) Connect(ip string, port uint16) error {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		return s.tcp.Connect(s.node.GetLocalIPv4(), ip, 12345, port) // TCP 3-Way Handshake
+		handler, ok := s.node.ProtocolHandlers[layer3.IPProtocolTCP].(*layer4.TCPHandler)
+		if !ok {
+			return errors.New("TCP handler tidak tersedia pada host")
+		}
+
+		localIP := s.node.GetLocalIPv4()
+		var localPort uint16 = 30000
+
+		// Mulai pengiriman SYN (State -> SYN_SENT)
+		_, err := handler.InitiateConnect(s.node, localIP, ip, localPort, port)
+		if err != nil {
+			return err
+		}
+
+		// Tunggu sampai paket SYN-ACK kembali dan state berubah jadi ESTABLISHED
+		var conn *layer4.TCPSocket
+		for i := 0; i < 200; i++ {
+			conn = handler.GetManager().FindConnection(layer4.ConnectionKey{SrcIP: localIP, SrcPort: localPort, DstIP: ip, DstPort: port})
+			
+			// Hanya return access jika sudah ESTABLISHED
+			if conn != nil && conn.GetState() == layer4.TCP_STATE_ESTABLISHED {
+				s.tcp = conn
+				return nil
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+
+		return errors.New("timeout: gagal membangun koneksi TCP (Handshake belum selesai)")
 	}
 	if s.typeSocket == SOCK_DGRAM && s.udp != nil {
-		return s.udp.Connect(ip, port) // UDP Set Remote IP/Port
+		return s.udp.Connect(ip, port)
 	}
 	return errors.New("tipe soket tidak valid")
 }
 
 func (s *MagiSocket) Send(data []byte) error {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		_, err := s.tcp.Send(data) // TCP Data Stream
-		return err
+		seg, err := s.tcp.Send(data) // build TCP segment
+		if err != nil {
+			return err
+		}
+		srcIP, _ := s.tcp.GetLocalAddr()
+		dstIP, _ := s.tcp.GetRemoteAddr()
+		seg.RecomputeChecksum(srcIP, dstIP)
+		s.node.SendIPPacket(dstIP, &layer3.IPPacket{VersionIHL: 0x45, TTL: 64, Protocol: layer3.IPProtocolTCP, SourceIP: srcIP, DestIP: dstIP, Payload: seg.ToBytes()})
+		return nil
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Send(data) // UDP Datagram
 	}
@@ -108,16 +171,28 @@ func (s *MagiSocket) SendTo(data []byte, destIP string, destPort uint16) error {
 
 func (s *MagiSocket) Recv(bufferSize int) ([]byte, error) {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		data, err := s.tcp.ReceiveFrom() // TCP Read Buffer
-		if err != nil {
-			return nil, err
+		// Tunggu sampai data benar-benar tiba di buffer
+		for i := 0; i < 200; i++ {
+			data, err := s.tcp.ReceiveFrom()
+			
+			// Jika berhasil baca data
+			if err == nil && len(data) > 0 {
+				return data, nil
+			}
+			
+			// Berhenti menunggu jika koneksi sudah diputus
+			state := s.tcp.GetState()
+			if state == layer4.TCP_STATE_CLOSED || state == layer4.TCP_STATE_TIMEWAIT {
+				break
+			}
+			
+			// Tunggu 50ms agar paket punya waktu lewat router
+			time.Sleep(50 * time.Millisecond)
 		}
-		if bufferSize > 0 && len(data) > bufferSize {
-			return data[:bufferSize], nil
-		}
-		return data, nil
+		return nil, errors.New("recv timeout atau koneksi kosong")
+		
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
-		return s.udp.Recv(bufferSize) // UDP Read Datagram
+		return s.udp.Recv(bufferSize)
 	}
 	return nil, errors.New("tipe soket tidak valid")
 }
@@ -130,9 +205,13 @@ func (s *MagiSocket) SetUDPReceiveHandler(handler func(payload []byte, srcIP str
 
 func (s *MagiSocket) Close() error {
 	if s.typeSocket == SOCK_STREAM && s.tcp != nil {
-		return s.tcp.Close() // TCP 4-Way Teardown
+		handler, ok := s.node.ProtocolHandlers[layer3.IPProtocolTCP].(*layer4.TCPHandler)
+		if !ok {
+			return errors.New("TCP handler tidak tersedia pada host")
+		}
+		return s.tcp.Close(handler.GetManager()) // TCP 4-Way Teardown
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Close() // UDP Clean up
 	}
-	return nil
+	return errors.New("tipe soket tidak valid")
 }

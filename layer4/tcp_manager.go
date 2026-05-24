@@ -75,7 +75,10 @@ func (m *TCPSocketManager) FindByDest(dstIP string, dstPort, srcPort uint16, src
 	// Try forward (client-side)
 	key.SrcIP, key.DstIP = srcIP, dstIP
 	key.SrcPort, key.DstPort = srcPort, dstPort
-	return m.connects[key]
+	if s, ok := m.connects[key]; ok {
+		return s
+	}
+	return nil
 }
 
 func (m *TCPSocketManager) GetAllSockets() []*TCPSocket {

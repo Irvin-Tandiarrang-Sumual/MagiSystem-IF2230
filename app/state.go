@@ -10,6 +10,7 @@ type State struct {
 	Links      []*core.Link
 	DNSServers map[string]*layer7.DNSServer
 	DHCPServers map[string]*layer7.DHCPServer
+	HTTPServers map[string]*layer7.HTTPServer
 }
 
 // perlu make sure ketika buat "nama" baru jgn ada yg nabrak sm keyword
@@ -19,6 +20,7 @@ func NewEmptyState() *State {
 		Links:      make([]*core.Link, 0),
 		DNSServers: make(map[string]*layer7.DNSServer),
 		DHCPServers: make(map[string]*layer7.DHCPServer),
+		HTTPServers: make(map[string]*layer7.HTTPServer),
 	}
 }
 

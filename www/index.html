@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAGI System | Anak Gembala</title>
+    <style>
+        body {
+            background-color: #0d1117;
+            color: #c9d1d9;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 40px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 30px;
+            background-color: #161b22;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+        h1 {
+            color: #58a6ff;
+            border-bottom: 1px solid #30363d;
+            padding-bottom: 10px;
+        }
+        .status-box {
+            background-color: #238636;
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            display: inline-block;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .data-table th, .data-table td {
+            border: 1px solid #30363d;
+            padding: 12px;
+            text-align: left;
+        }
+        .data-table th {
+            background-color: #21262d;
+            color: #8b949e;
+        }
+        .footer {
+            margin-top: 40px;
+            font-size: 0.8em;
+            color: #8b949e;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>MAGI System - Network Dashboard</h1>
+        <div class="status-box">SYSTEM STATUS: ONLINE & ESTABLISHED</div>
+        
+        <p>Selamat! Jika halaman ini berhasil di-render utuh tanpa terpotong di terminal klien, berarti implementasi TCP 3-Way Handshake, TCP Reassembly Buffer, dan HTTP Protocol Layer 7 milik Anak Gembala telah berjalan dengan sangat sempurna.</p>
+
+        <table class="data-table">
+            <tr>
+                <th>Komponen</th>
+                <th>Status Integrasi</th>
+            </tr>
+            <tr>
+                <td>Layer 2 (Data Link)</td>
+                <td>Berhasil (ARP & MAC Forwarding OK)</td>
+            </tr>
+            <tr>
+                <td>Layer 3 (Network)</td>
+                <td>Berhasil (IP Routing & ICMP OK)</td>
+            </tr>
+            <tr>
+                <td>Layer 4 (Transport)</td>
+                <td>Berhasil (TCP Syn-Sync & Buffer OK)</td>
+            </tr>
+            <tr>
+                <td>Layer 7 (Application)</td>
+                <td>Berhasil (HTTP GET & Response OK)</td>
+            </tr>
+        </table>
+
+        <h3>Payload Padding Test</h3>
+        <p>
+            Teks di bawah ini sengaja ditambahkan agar ukuran payload HTTP membesar menjadi ribuan byte. Hal ini berfungsi secara krusial untuk menguji apakah <code>ReassemblyBuffer.Add()</code> dan algoritma sinkronisasi <code>nextSeq</code> mampu menangani fragmentasi paket jaringan dengan baik saat melintasi MTU (Maximum Transmission Unit) pada topologi virtual.
+        </p>
+        <p style="color:#8b949e; text-align:justify;">
+            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Integer in mauris eu nibh euismod gravida. Duis ac tellus et risus vulputate vehicula. Donec lobortis risus a elit. Etiam tempor. Ut ullamcorper, ligula eu tempor congue, eros est euismod turpis, id tincidunt sapien risus a quam. Maecenas fermentum consequat mi. Donec fermentum. Pellentesque malesuada nulla a mi. Duis sapien sem, aliquet nec, commodo eget, consequat quis, neque. Aliquam faucibus, elit ut dictum aliquet, felis nisl adipiscing sapien, sed malesuada diam lacus eget erat. Cras mollis scelerisque nunc. Nullam arcu. Aliquam consequat. Curabitur augue lorem, dapibus quis, laoreet et, pretium ac, nisi. Aenean magna nisl, mollis quis, molestie eu, feugiat in, nisi. Aenean faucibus. Praesent a tellus. Integer nonummy sed.
+        </p>
+
+        <div class="footer">
+            Kelompok AnakGembala
+        </div>
+    </div>
+
+</body>
+</html>

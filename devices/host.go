@@ -16,7 +16,7 @@ type Host struct {
 	*core.BaseNode
 	IpAddress        string // CIDR format: "192.168.1.10/24"
 	Gateway          string
-	ARPCache        *layer2.ARPCache
+	ARPCache         *layer2.ARPCache
 	ProtocolHandlers map[uint8]layer3.ProtocolHandler
 }
 
@@ -35,7 +35,7 @@ func NewHost(name string) *Host {
 		BaseNode:         core.NewBaseNode(name),
 		IpAddress:        "0.0.0.0/0",
 		Gateway:          "0.0.0.0",
-		ARPCache:        layer2.NewARPCache(),
+		ARPCache:         layer2.NewARPCache(),
 		ProtocolHandlers: make(map[uint8]layer3.ProtocolHandler),
 	}
 	h.RegisterProtocolHandler(layer3.IPProtocolICMP, layer3.NewICMPHandler())
@@ -98,7 +98,7 @@ func (h *Host) SendLayer3Packet(targetIP string, l3Bytes []byte) {
 
 	if !exist {
 		shouldSendARP := h.ARPCache.QueuePacket(nextHopIP, 1, 0, l3Bytes)
-		
+
 		if shouldSendARP {
 			reqBytes := layer2.GenerateARPRequest(iface.MacAddress, h.GetLocalIPv4(), nextHopIP, 0)
 			iface.Send(reqBytes)
@@ -167,6 +167,11 @@ func (h *Host) HandleReceive(inIface core.Interface, rawBytes []byte) {
 
 		if !packet.IsChecksumValid() {
 			return
+		}
+
+		// Opportunistic ARP learning: record mapping from source IP to source MAC
+		if packet.SourceIP != "" {
+			h.ARPCache.Insert(packet.SourceIP, frame.SrcMac)
 		}
 
 		if packet.DestIP != h.GetLocalIPv4() && packet.DestIP != "255.255.255.255" {
