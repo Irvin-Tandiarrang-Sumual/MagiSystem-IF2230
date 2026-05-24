@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"fmt"
+	"magi/errs"
 	"magi/app"
 	"os"
 	"strings"
@@ -111,5 +112,5 @@ func (c *CLI) ExecuteCommand(line string) {
 		}
 	}
 
-	fmt.Printf("[Error] Unknown command: %s\n", fields[0])
+	errs.PrintErrorf("Unknown command: %s", fields[0])
 }

@@ -1,6 +1,9 @@
 package cli
 
-import "fmt"
+import (
+	"fmt"
+	"magi/errs"
+)
 
 /*
 <router> route
@@ -8,10 +11,10 @@ Menampilkan Routing Table internal router.
 */
 func (c *CLI) HandleRoute(args []string) {
 	if len(args) < 1 {
-		fmt.Println("[Error] Penggunaan: <router> route")
+		errs.PrintUsageError("Penggunaan: <router> route")
 		return
 	}
-	fmt.Println(c.state.Route(args[0]))
+	fmt.Printf("[System] %s\n", c.state.Route(args[0]))
 }
 
 /*
@@ -22,7 +25,7 @@ func (c *CLI) HandleMac(args []string) {
 	if len(args) < 1 {
 		return
 	}
-	fmt.Println(c.state.Mac(args[0]))
+	fmt.Printf("[System] %s\n", c.state.Mac(args[0]))
 }
 
 /*
@@ -33,5 +36,5 @@ func (c *CLI) HandleArp(args []string) {
 	if len(args) < 1 {
 		return
 	}
-	fmt.Println(c.state.Arp(args[0]))
+	fmt.Printf("[System] %s\n", c.state.Arp(args[0]))
 }

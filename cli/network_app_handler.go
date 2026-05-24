@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"magi/errs"
 	"strconv"
 	"strings"
 )
@@ -14,7 +15,7 @@ func (c *CLI) HandlePing(args []string) {
 	if len(args) < 2 {
 		return
 	}
-	fmt.Println(c.state.Ping(args[0], args[1]))
+	fmt.Printf("[System] %s\n", c.state.Ping(args[0], args[1]))
 }
 
 /*
@@ -25,7 +26,7 @@ func (c *CLI) HandleTraceRoute(args []string) {
 	if len(args) < 2 {
 		return
 	}
-	fmt.Println(c.state.TraceRoute(args[0], args[1]))
+	fmt.Printf("[System] %s\n", c.state.TraceRoute(args[0], args[1]))
 }
 
 /*
@@ -35,18 +36,18 @@ E.g., H1 tcp_connect 192.168.1.11 80
 */
 func (c *CLI) HandleTcpConnect(args []string) {
 	if len(args) < 3 {
-		fmt.Println("[Error] Penggunaan: <host> tcp_connect <ip> <port>")
+		errs.PrintUsageError("Penggunaan: <host> tcp_connect <ip> <port>")
 		return
 	}
 	ip := args[1]
 	port, err := strconv.Atoi(args[2])
 	if err != nil {
-		fmt.Printf("[Error] Port tidak valid: %s\n", args[2])
+		errs.PrintErrorf("Port tidak valid: %s", args[2])
 		return
 	}
 	result, err := c.state.TcpConnect(args[0], ip, port)
 	if err != nil {
-		fmt.Printf("[Error] %v\n", err)
+		errs.PrintErrorf("%v", err)
 		return
 	}
 	fmt.Printf("[System] %s\n", result)
@@ -59,7 +60,7 @@ E.g., H1 http_get www.internet.com
 */
 func (c *CLI) HandleHttpGet(args []string) {
 	if len(args) < 2 {
-		fmt.Println("[Error] Penggunaan: <host> http_get <url|ip>")
+		errs.PrintUsageError("Penggunaan: <host> http_get <url|ip>")
 		return
 	}
 
@@ -94,11 +95,11 @@ func (c *CLI) HandleHttpServer(args []string) {
 		if len(args) >= 3 {
 			file = args[2]
 		}
-		fmt.Println(c.state.HttpServerStart(args[0], file))
+		fmt.Printf("[System] %s\n", c.state.HttpServerStart(args[0], file))
 	case "stop":
-		fmt.Println(c.state.HttpServerStop(args[0]))
+		fmt.Printf("[System] %s\n", c.state.HttpServerStop(args[0]))
 	default:
-		fmt.Println("[Error] Penggunaan: <host> http_server start|stop")
+		errs.PrintUsageError("Penggunaan: <host> http_server start|stop")
 	}
 }
 
@@ -108,16 +109,16 @@ E.g., H1 dns_server start (Menjalankan DNS server sederhana)
 */
 func (c *CLI) HandleDnsServer(args []string) {
 	if len(args) < 2 {
-		fmt.Println("[Error] Penggunaan: <host> dns_server start")
+		errs.PrintUsageError("Penggunaan: <host> dns_server start")
 		return
 	}
 
 	if args[1] != "start" {
-		fmt.Println("[Error] Penggunaan: <host> dns_server start")
+		errs.PrintUsageError("Penggunaan: <host> dns_server start")
 		return
 	}
 
-	fmt.Println(c.state.DnsServerStart(args[0]))
+	fmt.Printf("[System] %s\n", c.state.DnsServerStart(args[0]))
 }
 
 /*
@@ -126,11 +127,11 @@ E.g., H2 dns_resolve 192.168.1.10 www.magi.com (Meminta resolusi DNS)
 */
 func (c *CLI) HandleDnsResolve(args []string) {
 	if len(args) < 3 {
-		fmt.Println("[Error] Penggunaan: <host> dns_resolve <server_ip> <domain>")
+		errs.PrintUsageError("Penggunaan: <host> dns_resolve <server_ip> <domain>")
 		return
 	}
 
-	fmt.Println(c.state.DnsResolve(args[0], args[1], args[2]))
+	fmt.Printf("[System] %s\n", c.state.DnsResolve(args[0], args[1], args[2]))
 }
 
 /*
@@ -139,11 +140,11 @@ E.g., H3 dhcp_discover (Meminta alokasi IP otomatis)
 */
 func (c *CLI) HandleDhcpDiscover(args []string) {
 	if len(args) < 1 {
-		fmt.Println("[Error] Penggunaan: <host> dhcp_discover")
+		errs.PrintUsageError("Penggunaan: <host> dhcp_discover")
 		return
 	}
 
-	fmt.Println(c.state.DhcpDiscover(args[0]))
+	fmt.Printf("[System] %s\n", c.state.DhcpDiscover(args[0]))
 
 }
 
@@ -153,12 +154,12 @@ E.g., H1 dhcp_server start (Menjalankan DHCP server sederhana)
 */
 func (c *CLI) HandleDhcpServer(args []string) {
 	if len(args) < 2 {
-		fmt.Println("[Error] Penggunaan: <host> dhcp_server start")
+		errs.PrintUsageError("Penggunaan: <host> dhcp_server start")
 		return
 	}
 
 	if args[1] != "start" {
-		fmt.Println("[Error] Penggunaan: <host> dhcp_server start")
+		errs.PrintUsageError("Penggunaan: <host> dhcp_server start")
 		return
 	}
 

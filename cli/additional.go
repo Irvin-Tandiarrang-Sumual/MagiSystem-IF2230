@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"magi/errs"
 	"strconv"
 )
 
@@ -49,20 +50,20 @@ Menambahkan interface ke sebuah node (kecuali host)
 */
 func (c *CLI) HandleAddNewInterface(args []string) {
 	if len(args) < 2 {
-		fmt.Println("[Error] Penggunaan: AddNewInterface <device> <jumlah interface>")
+		errs.PrintUsageError("Penggunaan: AddNewInterface <device> <jumlah interface>")
 		return
 	}
 
 	deviceName := args[0]
 	amount, err := strconv.Atoi(args[1])
 	if err != nil {
-		fmt.Println("[Error] Jumlah interface harus berupa angka yang valid!")
+		errs.PrintUsageError("Jumlah interface harus berupa angka yang valid!")
 		return
 	}
 
 	err = c.state.AddNewInterface(deviceName, amount)
 	if err != nil {
-		fmt.Printf("[Error] %v\n", err)
+		errs.PrintErrorf("%v", err)
 	} else {
 		fmt.Printf("[System] Berhasil menambahkan %d interface baru ke perangkat %s.\n", amount, deviceName)
 	}
@@ -74,7 +75,7 @@ Menampilkan detail sebuah device
 */
 func (c *CLI) HandleShowDevice(args []string) {
 	if len(args) < 1 {
-		fmt.Println("[Error] Penggunaan: ShowDevice <device>")
+		errs.PrintUsageError("Penggunaan: ShowDevice <device>")
 		return
 	}
 
@@ -82,7 +83,7 @@ func (c *CLI) HandleShowDevice(args []string) {
 
 	result, err := c.state.ShowDevice(deviceName)
 	if err != nil {
-		fmt.Printf("[Error] %v\n", err)
+		errs.PrintErrorf("%v", err)
 	} else {
 		fmt.Print(result)
 	}

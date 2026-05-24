@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"magi/errs"
 	"strings"
 )
 
@@ -11,12 +12,12 @@ Menyimpan status topologi saat ini menjadi file berformat .json.
 */
 func (c *CLI) HandleSave(args []string) {
 	if len(args) < 1 {
-		fmt.Println("[Error] Penggunaan: save <filename>")
+		errs.PrintUsageError("Penggunaan: save <filename>")
 		return
 	}
 	err := c.state.Save(args[0])
 	if err != nil {
-		fmt.Printf("[Error] Gagal menyimpan file: %v\n", err)
+		errs.PrintErrorf("Gagal menyimpan file: %v", err)
 	} else {
 		fmt.Printf("[System] Topologi berhasil disimpan ke %s\n", args[0])
 	}
@@ -28,7 +29,7 @@ Memuat file .json ke dalam simulasi.
 */
 func (c *CLI) HandleLoad(args []string) {
 	if len(args) < 1 {
-		fmt.Println("[Error] Penggunaan: load <filename>")
+		errs.PrintUsageError("Penggunaan: load <filename>")
 		return
 	}
 
@@ -39,7 +40,7 @@ func (c *CLI) HandleLoad(args []string) {
 	}
 
 	if err := c.state.Load(filename); err != nil {
-		fmt.Printf("[Error] Gagal memuat file: %v\n", err)
+		errs.PrintErrorf("Gagal memuat file: %v", err)
 		return
 	}
 
