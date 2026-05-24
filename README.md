@@ -176,7 +176,7 @@ Centang (*checklist*) kotak di bawah ini sesuai dengan *layer* yang telah kelomp
 
 [Deskripsikan dengan jelas anggota kelompok dan *milestone* yang mereka kerjakan, ini wajib diisi sesuai instruksi pengumpulan repositori.]
 
-* **Irvin Tandiarrang Sumual (13524030):** [Bagian yang dikerjakan]
-* **Bernhard Aprillio Pramana (13524074):** [Bagian yang dikerjakan]
-* **Moreno Syawali Ganda Sugita (13524096):** [Bagian yang dikerjakan]
-* **Jennifer Khang (13524110):** [Bagian yang dikerjakan]
+* **Irvin Tandiarrang Sumual (13524030):** Milestone 0: Fondasi Simulasi
+* **Bernhard Aprillio Pramana (13524074):** Milestone 4: Application Layer (L7) : UDP Wrapper, DHCP Message Struct, DHCP Server, DHCP Client, DNS Service, CLI Integration, Testing
+* **Moreno Syawali Ganda Sugita (13524096):** Milestone 4: Application Layer (L7) : TCP Wrapper, HTTP Server - Lifecycle, HTTP Server - Parser & Response, HTTP Client, CLI Integration, Testing
+* **Jennifer Khang (13524110):** Milestone 1: Data Link Layer (L2), Milestone 2: Network Layer (L3), Milestone 3: Transport Layer (L4), 
