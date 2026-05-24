@@ -70,18 +70,14 @@ func (s *HTTPServer) handleConnection(conn *MagiSocket) {
 	start := time.Now()
 	for time.Since(start) < 3*time.Second {
 		data, err = conn.Recv(65535)
-		fmt.Printf("[HTTPServer] recv attempt err=%v len=%d\n", err, len(data))
 		if err == nil && len(data) > 0 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	if err != nil || len(data) == 0 {
-		rip, rport := conn.tcp.GetRemoteAddr()
-		fmt.Printf("[HTTPServer] no request data from %s:%d\n", rip, rport)
 		return
 	}
-	fmt.Printf("[HTTPServer] received request len=%d\n", len(data))
 	req := string(data)
 	if strings.Contains(req, "GET / HTTP/1.1") || strings.HasPrefix(req, "GET / ") {
 		fileData, err := os.ReadFile("www/index.html")
@@ -97,8 +93,6 @@ func (s *HTTPServer) handleConnection(conn *MagiSocket) {
 
 		headers := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n", len(body))
 		resp := []byte(headers + body)
-		rip, rport := conn.tcp.GetRemoteAddr()
-		fmt.Printf("[HTTPServer] sending response to %s:%d (len=%d)\n", rip, rport, len(resp))
 		_ = conn.Send(resp)
 		return
 	}
@@ -133,7 +127,6 @@ func HttpGet(host *devices.Host, ip string, path string) (string, error) {
 	if err := sock.Send([]byte(req)); err != nil {
 		return "", err
 	}
-	fmt.Printf("[HttpGet] request sent to %s len=%d\n", ip, len(req))
 
 	var b strings.Builder
 	// Try reading response for up to 3 seconds

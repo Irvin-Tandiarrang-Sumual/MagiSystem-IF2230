@@ -49,13 +49,7 @@ func (c *CLI) HandleTcpConnect(args []string) {
 		fmt.Printf("[Error] %v\n", err)
 		return
 	}
-	fmt.Println(result)
-
-	// Show TCP logs
-	handler := c.state.GetTCPHandler(args[0])
-	if handler != nil {
-		fmt.Println(handler.FormatLogs())
-	}
+	fmt.Printf("[System] %s\n", result)
 }
 
 /*
@@ -69,7 +63,12 @@ func (c *CLI) HandleHttpGet(args []string) {
 		return
 	}
 
-	fmt.Println(c.state.HttpGet(args[0], args[1]))
+	res := c.state.HttpGet(args[0], args[1])
+	if strings.Contains(strings.ToLower(res), "gagal") || strings.Contains(strings.ToLower(res), "timeout") {
+		fmt.Printf("[Error] %s\n", res)
+	} else {
+		fmt.Printf("[System] HTTP GET Berhasil:\n%s\n", res)
+	}
 }
 
 /*

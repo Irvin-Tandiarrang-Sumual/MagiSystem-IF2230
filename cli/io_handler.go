@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 )
 
 /*
@@ -30,9 +31,17 @@ func (c *CLI) HandleLoad(args []string) {
 		fmt.Println("[Error] Penggunaan: load <filename>")
 		return
 	}
-	if err := c.state.Load(args[0]); err != nil {
+
+	filename := args[0]
+
+	if !strings.HasPrefix(filename, "topology/") {
+		filename = "topology/" + filename
+	}
+
+	if err := c.state.Load(filename); err != nil {
 		fmt.Printf("[Error] Gagal memuat file: %v\n", err)
 		return
 	}
+
 	fmt.Printf("[System] Topologi berhasil dimuat dari %s\n", args[0])
 }
