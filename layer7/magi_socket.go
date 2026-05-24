@@ -134,6 +134,9 @@ func (s *MagiSocket) Connect(ip string, port uint16) error {
 				s.tcp = conn
 				return nil
 			}
+			if conn != nil && conn.GetState() == layer4.TCP_STATE_CLOSED {
+				return errors.New("connection refused")
+			}
 			time.Sleep(20 * time.Millisecond)
 		}
 

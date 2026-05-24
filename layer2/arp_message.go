@@ -76,7 +76,10 @@ func (a *ARPMessage) ToBytes() []byte {
 }
 
 func (a *ARPMessage) FromBytes(data []byte) error {
-	// hm
+	if len(data) < 22 {
+		return fmt.Errorf("[ARP] frame terlalu pendek")
+	}
+
 	a.Opcode = binary.BigEndian.Uint16(data[0:2])
 
 	// Sender MAC

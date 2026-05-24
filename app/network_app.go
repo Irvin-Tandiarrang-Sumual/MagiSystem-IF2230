@@ -31,6 +31,9 @@ func (s *State) Ping(hostName string, targetIp string) string {
 	if _, valid := utils.IPv4ToUint32(normalizedTargetIP); !valid {
 		return fmt.Sprintf("Invalid IP address: %s", targetIp)
 	}
+	if normalizedTargetIP == host.GetLocalIPv4() {
+		return fmt.Sprintf("Reply from %s: bytes=%d time=0.00ms", normalizedTargetIP, len("ping"))
+	}
 	before := host.GetICMPEchoReplyCount(normalizedTargetIP)
 	eventBefore := host.GetICMPEventCount()
 

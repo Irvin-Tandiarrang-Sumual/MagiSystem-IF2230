@@ -101,5 +101,5 @@ func (u *UDPSegment) buildPseudoHeader(srcIP, destIP string) []uint8 {
 
 func (u *UDPSegment) IsChecksumValid(srcIP, destIP string) bool {
 	calculated := u.CalculateChecksum(srcIP, destIP)
-	return calculated == 0
+	return calculated == u.Checksum
 }

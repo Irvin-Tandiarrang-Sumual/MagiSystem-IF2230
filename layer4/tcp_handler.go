@@ -43,11 +43,6 @@ func (h *TCPHandler) HandlePacket(host layer3.HostContext, packet *layer3.IPPack
 	// Find or create socket for this segment
 	socket := h.FindOrCreateSocket(srcIP, dstIP, seg.SrcPort, seg.DestPort)
 	if socket == nil {
-		return
-	}
-
-	// No listener exists - connection refused, send RST
-	if socket == nil {
 		if seg.HasFlag(TCP_FLAG_SYN) && !seg.HasFlag(TCP_FLAG_ACK) {
 			rst := &TCPSegment{
 				SrcPort:    seg.DestPort,
@@ -78,6 +73,10 @@ func (h *TCPHandler) HandlePacket(host layer3.HostContext, packet *layer3.IPPack
 			VersionIHL: 0x45, TTL: 64, Protocol: layer3.IPProtocolTCP,
 			SourceIP: dstIP, DestIP: srcIP, Payload: reply.ToBytes(),
 		})
+	}
+
+	if socket.state == TCP_STATE_CLOSED {
+		h.manager.UnregisterConnection(ConnectionKey{SrcIP: dstIP, SrcPort: seg.DestPort, DstIP: srcIP, DstPort: seg.SrcPort})
 	}
 }
 
@@ -148,6 +147,11 @@ func (h *TCPHandler) InitiateConnect(host layer3.HostContext, localIP, remoteIP 
 		VersionIHL: 0x45, TTL: 64, Protocol: layer3.IPProtocolTCP,
 		SourceIP: localIP, DestIP: remoteIP, Payload: syn.ToBytes(),
 	})
+
+	if socket.GetState() == TCP_STATE_CLOSED {
+		h.manager.UnregisterConnection(ConnectionKey{SrcIP: localIP, SrcPort: localPort, DstIP: remoteIP, DstPort: remotePort})
+		return "", fmt.Errorf("connection refused")
+	}
 
 	return fmt.Sprintf("TCP: %s:%d -> %s:%d\nState: %s\nSeqNum: %d",
 		localIP, localPort, remoteIP, remotePort, socket.state, socket.seqNum), nil

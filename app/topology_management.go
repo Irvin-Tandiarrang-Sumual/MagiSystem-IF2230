@@ -158,6 +158,7 @@ func (s *State) SetIp(deviceName string, port int, ipAddress string) error {
 		l3iface.IpAddress = utils.NormalizeIPv4Address(ipAddress) // Interface uses normalized IP
 	case *devices.Router:
 		l3iface.IpAddress = utils.NormalizeIPv4Address(ipAddress)
+		d.RegisterConnectedRoute(ipAddress, port)
 	}
 
 	return nil

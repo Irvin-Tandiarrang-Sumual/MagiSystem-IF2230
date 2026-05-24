@@ -225,8 +225,6 @@ func (s *TCPSocket) Close(m *TCPSocketManager) error {
 	default:
 		return errs.ErrCannotClose
 	}
-	key := ConnectionKey{SrcIP: s.localIP, SrcPort: s.localPort, DstIP: s.remoteIP, DstPort: s.remotePort}
-    m.UnregisterConnection(key)
 	return nil
 }
 
