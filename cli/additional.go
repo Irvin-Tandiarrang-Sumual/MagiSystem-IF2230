@@ -25,6 +25,9 @@ func (c *CLI) HandleHelp(args []string) {
 	fmt.Println("  <router> route                    : Menampilkan Routing Table internal")
 	fmt.Println("  <switch> mac                      : Menampilkan MAC Address Table internal")
 	fmt.Println("  <host|router> arp                 : Menampilkan ARP Cache")
+	fmt.Println("  <router> acl add <permit|deny> .. : Memasang aturan filter paket/firewall")
+	fmt.Println("  <router> acl show                 : Melihat daftar aturan firewall aktif")
+	fmt.Println("  <router> acl clear                : Menghapus semua aturan firewall")
 
 	fmt.Println("\n[ Manajemen Topologi Dinamis ]")
 	fmt.Println("  create <host|router|switch> <name>: Membuat instance device baru")

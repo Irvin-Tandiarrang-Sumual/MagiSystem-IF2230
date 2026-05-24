@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"magi/errs"
+	"magi/devices"
 	"strconv"
 	"strings"
 	"os"
@@ -297,4 +298,104 @@ func (c *CLI) HandleTopologyView(args []string) {
 
 	fmt.Printf("[System] Visualisasi topologi interaktif berhasil di-generate!\n")
 	fmt.Printf("[System] Silakan buka file 'topology.html' di browser Anda.\n")
+}
+
+/*
+<router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]
+<router> acl show
+<router> acl clear
+*/
+func (c *CLI) HandleAcl(args []string) {
+	if len(args) < 2 {
+		fmt.Println("[Error] Penggunaan:\n  <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]\n  <router> acl show\n  <router> acl clear")
+		return
+	}
+
+	routerName := args[0]
+	node := c.state.GetNode(routerName)
+	if node == nil {
+		fmt.Printf("[Error] Perangkat %s tidak ditemukan di topologi\n", routerName)
+		return
+	}
+
+	// Pastikan objek tersebut adalah Router
+	router, ok := node.(*devices.Router)
+	if !ok || node.GetType() != "router" {
+		fmt.Printf("[Error] Perangkat %s bukan merupakan sebuah Router!\n", routerName)
+		return
+	}
+
+	action := strings.ToLower(args[1])
+	switch action {
+	case "show":
+		if len(router.ACLRules) == 0 {
+			fmt.Printf("[System] Tidak ada aturan ACL pada %s (Default: Permit All)\n", routerName)
+			return
+		}
+		fmt.Printf("[System] Daftar Aturan ACL Firewall pada %s:\n", routerName)
+		for i, rule := range router.ACLRules {
+			portStr := "any"
+			if rule.DstPort != 0 {
+				portStr = strconv.Itoa(rule.DstPort)
+			}
+			fmt.Printf("  [%d] %s %s | Source: %s -> Dest: %s (Port: %s)\n", 
+				i+1, strings.ToUpper(rule.Action), strings.ToUpper(rule.Protocol), rule.SrcIP, rule.DstIP, portStr)
+		}
+
+	case "clear":
+		router.ACLRules = []devices.ACLRule{}
+		fmt.Printf("[System] Seluruh aturan ACL Firewall pada %s berhasil dibersihkan.\n", routerName)
+
+	case "add":
+		if len(args) < 6 {
+			fmt.Println("[Error] Penggunaan: <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]")
+			return
+		}
+
+		aclAction := strings.ToLower(args[2])
+		if aclAction != "permit" && aclAction != "deny" {
+			fmt.Printf("[Error] Aksi tidak valid: %s (Gunakan 'permit' atau 'deny')\n", aclAction)
+			return
+		}
+
+		protocol := strings.ToLower(args[3])
+		if protocol != "tcp" && protocol != "udp" && protocol != "icmp" && protocol != "any" {
+			fmt.Printf("[Error] Protokol tidak valid: %s (Gunakan 'tcp', 'udp', 'icmp', atau 'any')\n", protocol)
+			return
+		}
+
+		srcIP := args[4]
+		dstIP := args[5]
+		dstPort := 0
+
+		if len(args) >= 7 {
+			p, err := strconv.Atoi(args[6])
+			if err != nil {
+				fmt.Printf("[Error] Port tujuan harus berupa angka: %s\n", args[6])
+				return
+			}
+			dstPort = p
+		}
+
+		// Daftarkan aturan baru ke memori router
+		rule := devices.ACLRule{
+			Action:   aclAction,
+			Protocol: protocol,
+			SrcIP:    srcIP,
+			DstIP:    dstIP,
+			DstPort:  dstPort,
+		}
+
+		router.ACLRules = append(router.ACLRules, rule)
+		
+		portDisplay := "any"
+		if dstPort != 0 {
+			portDisplay = strconv.Itoa(dstPort)
+		}
+		fmt.Printf("[System] Aturan Firewall berhasil dipasang di %s: %s %s [Src: %s] -> [Dst: %s:%s]\n", 
+			routerName, strings.ToUpper(aclAction), strings.ToUpper(protocol), srcIP, dstIP, portDisplay)
+
+	default:
+		fmt.Printf("[Error] Sub-perintah acl tidak dikenal: %s (Gunakan 'add', 'show', atau 'clear')\n", action)
+	}
 }

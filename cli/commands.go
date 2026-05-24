@@ -68,6 +68,7 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"route": c.HandleRoute,
 		"mac":   c.HandleMac,
 		"arp":   c.HandleArp,
+		"acl":   c.HandleAcl,
 		// manajemen topologi dinamis
 		"create":   c.HandleCreate,
 		"link":     c.HandleLink,

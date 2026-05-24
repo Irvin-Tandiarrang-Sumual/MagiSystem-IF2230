@@ -1,6 +1,7 @@
 package devices
 
 import (
+	"encoding/binary"
 	"fmt"
 	"magi/core"
 	"magi/layer2"
@@ -16,10 +17,19 @@ type queuedPacket struct {
 	payload  []byte
 }
 
+type ACLRule struct {
+	Action   string // "permit", "deny"
+	Protocol string // "tcp", "udp", "icmp", "any"
+	SrcIP    string // IP address, CIDR, "any"
+	DstIP    string // IP address, CIDR, "any"
+	DstPort  int    // 0 berarti any port
+}
+
 type Router struct {
 	*core.BaseNode
 	RoutingTable []layer3.RoutingTableEntry
 	ARPCache    *layer2.ARPCache
+	ACLRules     []ACLRule
 }
 
 func NewRouter(name string) *Router {
@@ -27,6 +37,7 @@ func NewRouter(name string) *Router {
 		BaseNode:     core.NewBaseNode(name),
 		RoutingTable: []layer3.RoutingTableEntry{},
 		ARPCache:    layer2.NewARPCache(),
+		ACLRules:     []ACLRule{},
 	}
 
 	for i := 1; i <= 4; i++ {
@@ -194,6 +205,11 @@ func (r *Router) RoutePacket(inPort int, inVLAN int, packet *layer3.IPPacket) {
 		return
 	}
 
+	if !r.CheckACL(packet) {
+		// Silent Drop
+		return 
+	}
+
 	if packet.TTL <= 1 {
 		r.emitICMPError(inPort, inVLAN, r.getLocalIPForPort(inPort), packet.SourceIP, layer3.ICMPTypeTimeExceeded, 0, packet.ToBytes())
 		return
@@ -243,6 +259,9 @@ func (r *Router) handleARP(iface *core.L3Interface, frame *layer2.EthernetFrame)
 }
 
 func (r *Router) handleLocalIP(inPort int, inVLAN int, packet *layer3.IPPacket) {
+	if !r.CheckACL(packet) {
+		return 
+	}
 
 	if packet.Protocol != layer3.IPProtocolICMP {
 		return
@@ -314,6 +333,73 @@ func (r *Router) HandleReceive(iface core.Interface, rawBytes []byte) {
 
 func (r *Router) GetType() string {
 	return "router"
+}
+
+// Mengembalikan true jika paket diizinkan (permit), false jika diblokir (deny)
+func (r *Router) CheckACL(packet *layer3.IPPacket) bool {
+	if len(r.ACLRules) == 0 {
+		return true // Jika tidak ada aturan, izinkan semua (Default Permit)
+	}
+
+	// Deteksi protokol
+	pktProto := "unknown"
+	var dstPort int
+
+	switch packet.Protocol {
+	case layer3.IPProtocolICMP: // 1
+		pktProto = "icmp"
+	case 6: // layer3.IPProtocolTCP (Jika di layer3 kalian blm mendefinisikan konstanta 6)
+		pktProto = "tcp"
+		if len(packet.Payload) >= 4 {
+			dstPort = int(binary.BigEndian.Uint16(packet.Payload[2:4])) // Byte 2-3 adalah Dest Port di TCP/UDP
+		}
+	case 17: // layer3.IPProtocolUDP
+		pktProto = "udp"
+		if len(packet.Payload) >= 4 {
+			dstPort = int(binary.BigEndian.Uint16(packet.Payload[2:4]))
+		}
+	}
+
+	for _, rule := range r.ACLRules {
+		// 1. Cek Protokol
+		if rule.Protocol != "any" && rule.Protocol != pktProto {
+			continue // Tidak cocok, lanjut aturan berikutnya
+		}
+
+		// 2. Cek Port
+		if rule.DstPort != 0 && rule.DstPort != dstPort {
+			continue 
+		}
+
+		// 3. Cek Source IP
+		srcMatch := false
+		if rule.SrcIP == "any" || rule.SrcIP == packet.SourceIP {
+			srcMatch = true
+		} else if strings.Contains(rule.SrcIP, "/") && utils.IPInCIDR(packet.SourceIP, rule.SrcIP) {
+			srcMatch = true
+		}
+
+		// 4. Cek Dest IP
+		dstMatch := false
+		if rule.DstIP == "any" || rule.DstIP == packet.DestIP {
+			dstMatch = true
+		} else if strings.Contains(rule.DstIP, "/") && utils.IPInCIDR(packet.DestIP, rule.DstIP) {
+			dstMatch = true
+		}
+
+		// Jika semuanya cocok, terapkan aksi
+		if srcMatch && dstMatch {
+			if rule.Action == "deny" {
+				fmt.Printf("[Firewall] Paket %s dari %s ke %s:%d DIBLOKIR oleh ACL!\n", pktProto, packet.SourceIP, packet.DestIP, dstPort)
+				return false
+			}
+			return true // Permit
+		}
+	}
+
+	// Jika tidak ada aturan yang cocok sama sekali di akhir, default-nya permit
+	// (Kecuali kalian mau menerapkan Implicit Deny, ubah ini jadi return false)
+	return true
 }
 
 var _ core.Node = (*Router)(nil)
