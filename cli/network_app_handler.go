@@ -66,7 +66,7 @@ func (c *CLI) HandleHttpGet(args []string) {
 
 	res := c.state.HttpGet(args[0], args[1])
 	if strings.Contains(strings.ToLower(res), "gagal") || strings.Contains(strings.ToLower(res), "timeout") {
-		fmt.Printf("[Error] %s\n", res)
+		errs.PrintErrorf("%s", res)
 	} else {
 		fmt.Printf("[System] HTTP GET Berhasil:\n%s\n", res)
 	}

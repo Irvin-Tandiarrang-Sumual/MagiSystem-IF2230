@@ -29,11 +29,17 @@ func (c *CLI) HandleHelp(args []string) {
 	fmt.Println("  <router> acl show                 : Melihat daftar aturan firewall aktif")
 	fmt.Println("  <router> acl clear                : Menghapus semua aturan firewall")
 
+	fmt.Println("\n[ Konfigurasi Jaringan & VLAN ]")
+	fmt.Println("  ip_set <device> <port> <ip>       : Mengatur IP Address pada port tertentu")
+	fmt.Println("  gateway_set <device> <gateway_ip> : Mengatur Default Gateway pada perangkat")
+	fmt.Println("  vlan_set <switch> <port> <mode>   : Mengatur mode VLAN (access <id> | trunk | none)")
+
 	fmt.Println("\n[ Manajemen Topologi Dinamis ]")
 	fmt.Println("  create <host|router|switch> <name>: Membuat instance device baru")
 	fmt.Println("  link <device1> <device2>          : Menyambungkan kabel antar perangkat")
 	fmt.Println("  unlink <device1> <device2>        : Memutuskan sambungan kabel")
 	fmt.Println("  topology                          : Mencetak layout topologi jaringan aktif")
+	fmt.Println("  topology_view                     : Men-generate visualisasi HTML dari topologi aktif")
 	fmt.Println("  save [filename]                   : Menyimpan status topologi ke file .json")
 	fmt.Println("  load [filename]                   : Memuat file .json ke dalam simulasi")
 	fmt.Println("  exit / quit                       : Menutup simulator")

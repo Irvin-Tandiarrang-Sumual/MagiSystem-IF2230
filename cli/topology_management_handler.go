@@ -185,7 +185,7 @@ func (c *CLI) HandleTopologyView(args []string) {
 	filename := "topology.html"
 	file, err := os.Create(filename)
 	if err != nil {
-		fmt.Printf("[Error] Gagal membuat file visualisasi: %v\n", err)
+		errs.PrintErrorf("Gagal membuat file visualisasi: %v", err)
 		return
 	}
 	defer file.Close()
@@ -292,7 +292,7 @@ func (c *CLI) HandleTopologyView(args []string) {
 	
 	_, err = file.WriteString(finalHTML)
 	if err != nil {
-		fmt.Printf("[Error] Gagal menulis ke file html: %v\n", err)
+		errs.PrintErrorf("Gagal menulis ke file html: %v", err)
 		return
 	}
 
@@ -307,21 +307,21 @@ func (c *CLI) HandleTopologyView(args []string) {
 */
 func (c *CLI) HandleAcl(args []string) {
 	if len(args) < 2 {
-		fmt.Println("[Error] Penggunaan:\n  <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]\n  <router> acl show\n  <router> acl clear")
+		errs.PrintUsageError("Penggunaan:\n  <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]\n  <router> acl show\n  <router> acl clear")
 		return
 	}
 
 	routerName := args[0]
 	node := c.state.GetNode(routerName)
 	if node == nil {
-		fmt.Printf("[Error] Perangkat %s tidak ditemukan di topologi\n", routerName)
+		errs.PrintErrorf("Perangkat %s tidak ditemukan di topologi", routerName)
 		return
 	}
 
 	// Pastikan objek tersebut adalah Router
 	router, ok := node.(*devices.Router)
 	if !ok || node.GetType() != "router" {
-		fmt.Printf("[Error] Perangkat %s bukan merupakan sebuah Router!\n", routerName)
+		errs.PrintErrorf("Perangkat %s bukan merupakan sebuah Router!", routerName)
 		return
 	}
 
@@ -348,19 +348,19 @@ func (c *CLI) HandleAcl(args []string) {
 
 	case "add":
 		if len(args) < 6 {
-			fmt.Println("[Error] Penggunaan: <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]")
+			errs.PrintUsageError("Penggunaan: <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]")
 			return
 		}
 
 		aclAction := strings.ToLower(args[2])
 		if aclAction != "permit" && aclAction != "deny" {
-			fmt.Printf("[Error] Aksi tidak valid: %s (Gunakan 'permit' atau 'deny')\n", aclAction)
+			errs.PrintErrorf("Aksi tidak valid: %s (Gunakan 'permit' atau 'deny')", aclAction)
 			return
 		}
 
 		protocol := strings.ToLower(args[3])
 		if protocol != "tcp" && protocol != "udp" && protocol != "icmp" && protocol != "any" {
-			fmt.Printf("[Error] Protokol tidak valid: %s (Gunakan 'tcp', 'udp', 'icmp', atau 'any')\n", protocol)
+			errs.PrintErrorf("Protokol tidak valid: %s (Gunakan 'tcp', 'udp', 'icmp', atau 'any')", protocol)
 			return
 		}
 
@@ -371,7 +371,7 @@ func (c *CLI) HandleAcl(args []string) {
 		if len(args) >= 7 {
 			p, err := strconv.Atoi(args[6])
 			if err != nil {
-				fmt.Printf("[Error] Port tujuan harus berupa angka: %s\n", args[6])
+				errs.PrintErrorf("Port tujuan harus berupa angka: %s", args[6])
 				return
 			}
 			dstPort = p
@@ -396,6 +396,6 @@ func (c *CLI) HandleAcl(args []string) {
 			routerName, strings.ToUpper(aclAction), strings.ToUpper(protocol), srcIP, dstIP, portDisplay)
 
 	default:
-		fmt.Printf("[Error] Sub-perintah acl tidak dikenal: %s (Gunakan 'add', 'show', atau 'clear')\n", action)
+		errs.PrintErrorf("Sub-perintah acl tidak dikenal: %s (Gunakan 'add', 'show', atau 'clear')", action)
 	}
 }

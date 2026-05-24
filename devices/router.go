@@ -348,10 +348,10 @@ func (r *Router) CheckACL(packet *layer3.IPPacket) bool {
 	switch packet.Protocol {
 	case layer3.IPProtocolICMP: // 1
 		pktProto = "icmp"
-	case 6: // layer3.IPProtocolTCP (Jika di layer3 kalian blm mendefinisikan konstanta 6)
+	case 6: // layer3.IPProtocolTCP
 		pktProto = "tcp"
 		if len(packet.Payload) >= 4 {
-			dstPort = int(binary.BigEndian.Uint16(packet.Payload[2:4])) // Byte 2-3 adalah Dest Port di TCP/UDP
+			dstPort = int(binary.BigEndian.Uint16(packet.Payload[2:4])) // Dest Port di TCP/UDP
 		}
 	case 17: // layer3.IPProtocolUDP
 		pktProto = "udp"
@@ -361,17 +361,17 @@ func (r *Router) CheckACL(packet *layer3.IPPacket) bool {
 	}
 
 	for _, rule := range r.ACLRules {
-		// 1. Cek Protokol
+		// Cek Protokol
 		if rule.Protocol != "any" && rule.Protocol != pktProto {
-			continue // Tidak cocok, lanjut aturan berikutnya
+			continue
 		}
 
-		// 2. Cek Port
+		// Cek Port
 		if rule.DstPort != 0 && rule.DstPort != dstPort {
 			continue 
 		}
 
-		// 3. Cek Source IP
+		// Cek Source IP
 		srcMatch := false
 		if rule.SrcIP == "any" || rule.SrcIP == packet.SourceIP {
 			srcMatch = true
@@ -379,7 +379,7 @@ func (r *Router) CheckACL(packet *layer3.IPPacket) bool {
 			srcMatch = true
 		}
 
-		// 4. Cek Dest IP
+		// Cek Dest IP
 		dstMatch := false
 		if rule.DstIP == "any" || rule.DstIP == packet.DestIP {
 			dstMatch = true
@@ -398,7 +398,6 @@ func (r *Router) CheckACL(packet *layer3.IPPacket) bool {
 	}
 
 	// Jika tidak ada aturan yang cocok sama sekali di akhir, default-nya permit
-	// (Kecuali kalian mau menerapkan Implicit Deny, ubah ini jadi return false)
 	return true
 }
 
