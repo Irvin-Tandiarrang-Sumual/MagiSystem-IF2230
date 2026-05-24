@@ -84,7 +84,7 @@ E.g., H1 http_server stop (Mematikan web server)
 
 func (c *CLI) HandleHttpServer(args []string) {
 	if len(args) < 2 {
-		fmt.Println("[Error] Penggunaan: <host> http_server start|stop")
+		errs.PrintUsageError("Penggunaan: <host> http_server start|stop")
 		return
 	}
 
