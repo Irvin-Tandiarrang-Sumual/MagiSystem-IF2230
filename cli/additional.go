@@ -49,6 +49,7 @@ func (c *CLI) HandleHelp(args []string) {
 	fmt.Println("  help                              : Menampilkan daftar perintah ini")
 	fmt.Println("  addnewinterface                   : Menambahkan interface ke sebuah node (kecuali host)")
 	fmt.Println("  showdevice                        : Menampilkan detail sebuah device")
+	fmt.Println("  web_start                         : Memulai server MAGI Web Dashboard (GUI)")
 
 	fmt.Println("\n===============================================================")
 }

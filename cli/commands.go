@@ -81,6 +81,7 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		// additional
 		"addnewinterface": c.HandleAddNewInterface,
 		"showdevice":      c.HandleShowDevice,
+		"web_start":       c.HandleWebStart,
 		// help
 		"help": c.HandleHelp,
 		// set ip
