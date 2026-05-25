@@ -32,7 +32,11 @@ func NewRIPServer(router RIPRouter) *RIPServer {
 
 func (s *RIPServer) Start() error {
 	// RIP berjalan di UDP Port 520
-	err := s.socket.Bind("", 520)
+	localIP := s.router.GetLocalIPv4()
+	if localIP == "0.0.0.0" {
+		localIP = ""
+	}
+	err := s.socket.Bind(localIP, 520)
 	if err != nil {
 		return err
 	}
@@ -58,6 +62,19 @@ func (s *RIPServer) Broadcast() {
 	
 	// Kirim ke Broadcast IP menggunakan UDP Socket
 	_ = s.socket.SendTo([]byte(payloadStr), "255.255.255.255", 520)
+}
+
+func (s *RIPServer) findOutInterfaceForIP(ip string) int {
+	for _, entry := range s.router.GetRoutingTable() {
+		if entry.NextHopIP != "" {
+			continue
+		}
+		cidr := fmt.Sprintf("%s/%d", entry.DestNetwork, entry.PrefixLen)
+		if utils.IPInCIDR(ip, cidr) {
+			return entry.OutInterface
+		}
+	}
+	return 0
 }
 
 func (s *RIPServer) handleReceive(payload []uint8, srcIP string, srcPort uint16) {
@@ -86,8 +103,9 @@ func (s *RIPServer) handleReceive(payload []uint8, srcIP string, srcPort uint16)
 			continue
 		}
 
-		// Panggil router untuk memproses rute ini (update jika lebih pendek, add jika baru)
-		updated := s.router.AddOrUpdateRoute(network, prefixLen, srcIP, 0, newMetric)
+		// Tentukan interface output yang menuju neighbor srcIP
+		outPort := s.findOutInterfaceForIP(srcIP)
+		updated := s.router.AddOrUpdateRoute(network, prefixLen, srcIP, outPort, newMetric)
 		if updated {
 			fmt.Printf("[RIPv2] %s memperbarui/mempelajari rute ke %s (via %s, Hop: %d)\n", s.router.GetName(), cidr, srcIP, newMetric)
 		}

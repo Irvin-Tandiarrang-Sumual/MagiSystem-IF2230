@@ -108,18 +108,23 @@ func (s *UDPSocket) SendTo(data []uint8, destIP string, destPort uint16) error {
 		return fmt.Errorf("[UDP] host context is nil")
 	}
 
+	srcIP := s.localIP
+	if srcIP == "" {
+		srcIP = s.host.GetLocalIPv4()
+	}
+
 	segment := &UDPSegment{
 		SrcPort:  s.localPort,
 		DestPort: destPort,
 		Payload:  data,
 	}
 
-	segment.RecomputeChecksum(s.localIP, destIP)
+	segment.RecomputeChecksum(srcIP, destIP)
 	packet := &layer3.IPPacket{
 		VersionIHL: 0x45,
 		TTL:        64,
 		Protocol:   layer3.IPProtocolUDP,
-		SourceIP:   s.localIP,
+		SourceIP:   srcIP,
 		DestIP:     destIP,
 		Payload:    segment.ToBytes(),
 	}

@@ -264,7 +264,7 @@ func (r *Router) handleLocalIP(inPort int, inVLAN int, packet *layer3.IPPacket) 
 		return 
 	}
 
-	if packet.Protocol == 17 { UDP
+	if packet.Protocol == layer3.IPProtocolUDP { // UDP
 		segment := &layer4.UDPSegment{}
 		if err := segment.FromBytes(packet.Payload); err == nil {
 			// Lempar ke socket jika port-nya terdaftar (misal Port 520 milik RIP)
