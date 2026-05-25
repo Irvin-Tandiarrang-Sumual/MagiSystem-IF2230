@@ -6,6 +6,7 @@ import (
 	"magi/core"
 	"magi/layer2"
 	"magi/layer3"
+	"magi/layer4"
 	"magi/utils"
 	"strings"
 )
@@ -30,6 +31,7 @@ type Router struct {
 	RoutingTable []layer3.RoutingTableEntry
 	ARPCache    *layer2.ARPCache
 	ACLRules     []ACLRule
+	UDPSockets   map[uint16]*layer4.UDPSocket
 }
 
 func NewRouter(name string) *Router {
@@ -38,6 +40,7 @@ func NewRouter(name string) *Router {
 		RoutingTable: []layer3.RoutingTableEntry{},
 		ARPCache:    layer2.NewARPCache(),
 		ACLRules:     []ACLRule{},
+		UDPSockets:   make(map[uint16]*layer4.UDPSocket),
 	}
 
 	for i := 1; i <= 4; i++ {
@@ -61,21 +64,19 @@ func (r *Router) GetInterface(port int) *core.L3Interface {
 
 func (r *Router) RegisterConnectedRoute(cidr string, outPort int) {
 	network, prefixLen, valid := utils.ParseCIDR(cidr)
-	if !valid {
-		return
-	}
+	if !valid { return }
 
 	for _, entry := range r.RoutingTable {
 		if entry.DestNetwork == network && entry.OutInterface == outPort && entry.NextHopIP == "" {
 			return
 		}
 	}
-
 	r.RoutingTable = append(r.RoutingTable, layer3.RoutingTableEntry{
 		DestNetwork:  network,
 		PrefixLen:    prefixLen,
 		NextHopIP:    "",
 		OutInterface: outPort,
+		Metric:       0, // Jaringan terkoneksi langsung punya metric 0
 	})
 }
 
@@ -263,6 +264,17 @@ func (r *Router) handleLocalIP(inPort int, inVLAN int, packet *layer3.IPPacket) 
 		return 
 	}
 
+	if packet.Protocol == 17 { UDP
+		segment := &layer4.UDPSegment{}
+		if err := segment.FromBytes(packet.Payload); err == nil {
+			// Lempar ke socket jika port-nya terdaftar (misal Port 520 milik RIP)
+			if socket, exists := r.UDPSockets[segment.DestPort]; exists {
+				_ = socket.Enqueue(segment, packet.SourceIP)
+			}
+		}
+		return
+	}
+
 	if packet.Protocol != layer3.IPProtocolICMP {
 		return
 	}
@@ -323,7 +335,7 @@ func (r *Router) HandleReceive(iface core.Interface, rawBytes []byte) {
 	case layer2.EtherTypeIPv4:
 		packet := &layer3.IPPacket{}
 		packet.FromBytes(frame.Payload)
-		if r.isLocalDestination(packet.DestIP) {
+		if packet.DestIP == "255.255.255.255" || r.isLocalDestination(packet.DestIP) {
 			r.handleLocalIP(l3iface.GetPortNumber(), l3iface.VlanID, packet)
 			return
 		}
@@ -402,3 +414,71 @@ func (r *Router) CheckACL(packet *layer3.IPPacket) bool {
 }
 
 var _ core.Node = (*Router)(nil)
+
+// Implementasi interface untuk RIPServer
+func (r *Router) GetRoutingTable() []layer3.RoutingTableEntry {
+	return r.RoutingTable
+}
+
+func (r *Router) AddOrUpdateRoute(network string, prefixLen int, nextHopIP string, outPort int, metric int) bool {
+	// Coba update jika rute sudah ada dan metric-nya lebih baik
+	for i := range r.RoutingTable {
+		entry := &r.RoutingTable[i]
+		if entry.DestNetwork == network && entry.PrefixLen == prefixLen {
+			if metric < entry.Metric {
+				entry.Metric = metric
+				entry.NextHopIP = nextHopIP
+				entry.OutInterface = outPort 
+				return true
+			}
+			return false
+		}
+	}
+
+	// Jika belum ada, tambahkan rute baru
+	r.RoutingTable = append(r.RoutingTable, layer3.RoutingTableEntry{
+		DestNetwork:  network,
+		PrefixLen:    prefixLen,
+		NextHopIP:    nextHopIP,
+		OutInterface: outPort,
+		Metric:       metric,
+	})
+	return true
+}
+
+func (r *Router) SendIPPacket(destIP string, packet *layer3.IPPacket) {
+	r.RoutePacket(0, 0, packet) // Simplified untuk router mengirim paketnya sendiri
+}
+
+func (r *Router) SendBroadcastIPPacket(packet *layer3.IPPacket) {
+	// Kirim ke semua interface aktif
+	for port, iface := range r.Interfaces {
+		if l3iface, ok := iface.(*core.L3Interface); ok && l3iface.GetLink() != nil {
+			r.sendIPv4Frame(port, l3iface.VlanID, "ff:ff:ff:ff:ff:ff", packet.ToBytes())
+		}
+	}
+}
+
+// Implementasi udpSocketRegistrar agar layer4.UDPSocket bisa Bind()
+func (r *Router) RegisterUDPSocket(socket *layer4.UDPSocket) error {
+	_, port := socket.GetLocalAddr()
+	r.UDPSockets[port] = socket
+	return nil
+}
+
+func (r *Router) UnregisterUDPSocket(port uint16) {
+	delete(r.UDPSockets, port)
+}
+
+// Implementasi method agar Router memenuhi interface layer7.RIPRouter
+func (r *Router) GetLocalIPv4() string {
+    // Cari interface pertama yang punya IP address
+    for i := 1; i <= len(r.Interfaces); i++ {
+        iface, ok := r.Interfaces[i].(*core.L3Interface)
+        if ok && iface.IpAddress != "" {
+            // Gunakan fungsi utility yang sudah ada
+            return utils.NormalizeIPv4Address(iface.IpAddress)
+        }
+    }
+    return "0.0.0.0" // Nilai default jika tidak ada IP
+}

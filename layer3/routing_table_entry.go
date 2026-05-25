@@ -5,4 +5,5 @@ type RoutingTableEntry struct {
 	PrefixLen    int
 	NextHopIP    string
 	OutInterface int
+	Metric       int // (Hop Count)
 }

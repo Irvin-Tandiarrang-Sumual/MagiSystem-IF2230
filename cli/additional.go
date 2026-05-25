@@ -28,6 +28,7 @@ func (c *CLI) HandleHelp(args []string) {
 	fmt.Println("  <router> acl add <permit|deny> .. : Memasang aturan filter paket/firewall")
 	fmt.Println("  <router> acl show                 : Melihat daftar aturan firewall aktif")
 	fmt.Println("  <router> acl clear                : Menghapus semua aturan firewall")
+	fmt.Println("  <router> rip_update               : Mem-broadcast tabel routing (RIPv2) ke tetangga")
 
 	fmt.Println("\n[ Konfigurasi Jaringan & VLAN ]")
 	fmt.Println("  ip_set <device> <port> <ip>       : Mengatur IP Address pada port tertentu")

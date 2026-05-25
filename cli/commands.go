@@ -65,10 +65,11 @@ func (c *CLI) GetCommands() map[string]CommandHandler {
 		"dns_resolve":   c.HandleDnsResolve,
 		"dhcp_discover": c.HandleDhcpDiscover,
 		// inspeksi entitas
-		"route": c.HandleRoute,
-		"mac":   c.HandleMac,
-		"arp":   c.HandleArp,
-		"acl":   c.HandleAcl,
+		"route":      c.HandleRoute,
+		"mac":        c.HandleMac,
+		"arp":        c.HandleArp,
+		"acl":        c.HandleAcl,
+		"rip_update": c.HandleRipUpdate,
 		// manajemen topologi dinamis
 		"create":   c.HandleCreate,
 		"link":     c.HandleLink,
