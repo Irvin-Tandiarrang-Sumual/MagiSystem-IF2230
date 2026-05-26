@@ -11,6 +11,7 @@ type State struct {
 	DNSServers map[string]*layer7.DNSServer
 	DHCPServers map[string]*layer7.DHCPServer
 	HTTPServers map[string]*layer7.HTTPServer
+	RIPServers  map[string]*layer7.RIPServer
 }
 
 // perlu make sure ketika buat "nama" baru jgn ada yg nabrak sm keyword
@@ -21,6 +22,7 @@ func NewEmptyState() *State {
 		DNSServers: make(map[string]*layer7.DNSServer),
 		DHCPServers: make(map[string]*layer7.DHCPServer),
 		HTTPServers: make(map[string]*layer7.HTTPServer),
+		RIPServers:  make(map[string]*layer7.RIPServer),
 	}
 }
 
@@ -32,6 +34,20 @@ func (s *State) AddNewNode(n core.Node) bool {
 		return false
 	} else {
 		s.Nodes[n.GetName()] = n
+
+		if n.GetType() == "router" {
+			// Type assertion untuk memastikan node memenuhi interface RIPRouter
+			if ripRouter, ok := n.(layer7.RIPRouter); ok {
+				ripServer := layer7.NewRIPServer(ripRouter)
+				
+				// Nyalakan server (Bind ke UDP Port 520)
+				err := ripServer.Start()
+				if err == nil {
+					s.RIPServers[n.GetName()] = ripServer
+				}
+			}
+		}
+
 		return true
 	}
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"magi/errs"
+	"magi/layer7"
 	"strconv"
 	"strings"
 )
@@ -66,7 +67,7 @@ func (c *CLI) HandleHttpGet(args []string) {
 
 	res := c.state.HttpGet(args[0], args[1])
 	if strings.Contains(strings.ToLower(res), "gagal") || strings.Contains(strings.ToLower(res), "timeout") {
-		fmt.Printf("[Error] %s\n", res)
+		errs.PrintErrorf("%s", res)
 	} else {
 		fmt.Printf("[System] HTTP GET Berhasil:\n%s\n", res)
 	}
@@ -164,4 +165,40 @@ func (c *CLI) HandleDhcpServer(args []string) {
 	}
 
 	fmt.Println(c.state.DhcpServerStart(args[0]))
+}
+
+/*
+<router> rip_update
+Memicu router untuk mem-broadcast tabel routing-nya ke tetangga via RIPv2.
+*/
+func (c *CLI) HandleRipUpdate(args []string) {
+	if len(args) < 1 {
+		errs.PrintUsageError("Penggunaan: <router> rip_update")
+		return
+	}
+
+	// Nyalakan RIP Server pada semua router 
+	for name, node := range c.state.Nodes {
+		if node.GetType() == "router" {
+			if _, exists := c.state.RIPServers[name]; !exists {
+				// Type assertion ke interface-nya langsung
+				if ripRouter, ok := node.(layer7.RIPRouter); ok {
+					ripServer := layer7.NewRIPServer(ripRouter)
+					_ = ripServer.Start()
+					c.state.RIPServers[name] = ripServer
+				}
+			}
+		}
+	}
+
+	routerName := args[0]
+	
+	ripServer, exists := c.state.RIPServers[routerName]
+	if !exists {
+		errs.PrintErrorf("RIP Server gagal diinisialisasi pada perangkat %s.", routerName)
+		return
+	}
+
+	ripServer.Broadcast()
+	fmt.Printf("[System] Trigger RIPv2 Broadcast berhasil dikirim dari %s\n", routerName)
 }

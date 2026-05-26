@@ -3,8 +3,10 @@ package cli
 import (
 	"fmt"
 	"magi/errs"
+	"magi/devices"
 	"strconv"
 	"strings"
+	"os"
 )
 
 /*
@@ -176,5 +178,224 @@ func (c *CLI) HandleVlanSet(args []string) {
 		default:
 			fmt.Printf("[System] VLAN config pada port %d switch %s dihapus\n", port, switchName)
 		}
+	}
+}
+
+func (c *CLI) HandleTopologyView(args []string) {
+	filename := "topology.html"
+	file, err := os.Create(filename)
+	if err != nil {
+		errs.PrintErrorf("Gagal membuat file visualisasi: %v", err)
+		return
+	}
+	defer file.Close()
+
+	// Kumpulkan Data Nodes
+	var nodesData []string
+	for name, node := range c.state.Nodes {
+		nodeType := strings.ToLower(node.GetType())
+		
+		// Kustomisasi visual tiap device
+		shape := "dot"
+		color := "#97C2FC"
+		
+		if nodeType == "router" {
+			shape = "diamond"
+			color = "#FF9999"
+		} else if strings.Contains(nodeType, "switch") {
+			shape = "square"
+			color = "#99FF99"
+		} else if nodeType == "host" {
+			shape = "ellipse"
+		}
+
+		// Format string JSON untuk Vis.js
+		nodesData = append(nodesData, fmt.Sprintf(`{id: "%s", label: "%s\n(%s)", shape: "%s", color: "%s"}`, name, name, node.GetType(), shape, color))
+	}
+
+	// Kumpulkan Data Links
+	var edgesData []string
+	for _, link := range c.state.Links {
+		nodeA := link.InterfaceA.GetNode().GetName()
+		nodeB := link.InterfaceB.GetNode().GetName()
+		delay := link.DelayMs
+		
+		// Format edge + delay
+		edgesData = append(edgesData, fmt.Sprintf(`{from: "%s", to: "%s", label: "%dms", font: {align: 'middle'}}`, nodeA, nodeB, delay))
+	}
+
+	// Susun HTML Template
+	htmlTemplate := `<!DOCTYPE html>
+<html>
+<head>
+    <title>MAGI System | Topology Visualizer</title>
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style type="text/css">
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #1e1e1e; color: white; text-align: center; margin: 0; padding: 20px;}
+        h2 { color: #58a6ff; }
+        #mynetwork {
+            width: 90%%;
+            height: 700px;
+            margin: auto;
+            border: 2px solid #444;
+            border-radius: 10px;
+            background-color: #2d2d2d;
+        }
+    </style>
+</head>
+<body>
+    <h2>MAGI System - Topology Visualizer</h2>
+    <p>Silakan drag perangkat. Scroll untok zoom in / out view.</p>
+    <div id="mynetwork"></div>
+
+    <script type="text/javascript">
+        // Inject data dari Golang
+        var nodes = new vis.DataSet([
+            %s
+        ]);
+
+        var edges = new vis.DataSet([
+            %s
+        ]);
+
+        var container = document.getElementById('mynetwork');
+        var data = {
+            nodes: nodes,
+            edges: edges
+        };
+        
+        var options = {
+            physics: {
+                enabled: true,
+                barnesHut: { springLength: 200 },
+                stabilization: {
+                    enabled: true,
+                    iterations: 150 // Sebarkan node di awal agar tidak saling menumpuk
+                }
+            },
+            edges: { smooth: false, width: 2, color: '#888' },
+            nodes: { font: { color: 'white', face: 'monospace' }, borderWidth: 2 }
+        };
+        
+        var network = new vis.Network(container, data, options);
+
+        // [TRIK KUNCI]: Matikan physics engine setelah render awal selesai!
+        // Ini akan membuat node diam di tempat seperti benda padat.
+        network.on("stabilizationIterationsDone", function () {
+            network.setOptions( { physics: false } );
+        });
+    </script>
+</body>
+</html>`
+
+	finalHTML := fmt.Sprintf(htmlTemplate, strings.Join(nodesData, ",\n"), strings.Join(edgesData, ",\n"))
+	
+	_, err = file.WriteString(finalHTML)
+	if err != nil {
+		errs.PrintErrorf("Gagal menulis ke file html: %v", err)
+		return
+	}
+
+	fmt.Printf("[System] Visualisasi topologi interaktif berhasil di-generate!\n")
+	fmt.Printf("[System] Silakan buka file 'topology.html' di browser Anda.\n")
+}
+
+/*
+<router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]
+<router> acl show
+<router> acl clear
+*/
+func (c *CLI) HandleAcl(args []string) {
+	if len(args) < 2 {
+		errs.PrintUsageError("Penggunaan:\n  <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]\n  <router> acl show\n  <router> acl clear")
+		return
+	}
+
+	routerName := args[0]
+	node := c.state.GetNode(routerName)
+	if node == nil {
+		errs.PrintErrorf("Perangkat %s tidak ditemukan di topologi", routerName)
+		return
+	}
+
+	// Pastikan objek tersebut adalah Router
+	router, ok := node.(*devices.Router)
+	if !ok || node.GetType() != "router" {
+		errs.PrintErrorf("Perangkat %s bukan merupakan sebuah Router!", routerName)
+		return
+	}
+
+	action := strings.ToLower(args[1])
+	switch action {
+	case "show":
+		if len(router.ACLRules) == 0 {
+			fmt.Printf("[System] Tidak ada aturan ACL pada %s (Default: Permit All)\n", routerName)
+			return
+		}
+		fmt.Printf("[System] Daftar Aturan ACL Firewall pada %s:\n", routerName)
+		for i, rule := range router.ACLRules {
+			portStr := "any"
+			if rule.DstPort != 0 {
+				portStr = strconv.Itoa(rule.DstPort)
+			}
+			fmt.Printf("  [%d] %s %s | Source: %s -> Dest: %s (Port: %s)\n", 
+				i+1, strings.ToUpper(rule.Action), strings.ToUpper(rule.Protocol), rule.SrcIP, rule.DstIP, portStr)
+		}
+
+	case "clear":
+		router.ACLRules = []devices.ACLRule{}
+		fmt.Printf("[System] Seluruh aturan ACL Firewall pada %s berhasil dibersihkan.\n", routerName)
+
+	case "add":
+		if len(args) < 6 {
+			errs.PrintUsageError("Penggunaan: <router> acl add <permit|deny> <protocol> <src_ip> <dst_ip> [dst_port]")
+			return
+		}
+
+		aclAction := strings.ToLower(args[2])
+		if aclAction != "permit" && aclAction != "deny" {
+			errs.PrintErrorf("Aksi tidak valid: %s (Gunakan 'permit' atau 'deny')", aclAction)
+			return
+		}
+
+		protocol := strings.ToLower(args[3])
+		if protocol != "tcp" && protocol != "udp" && protocol != "icmp" && protocol != "any" {
+			errs.PrintErrorf("Protokol tidak valid: %s (Gunakan 'tcp', 'udp', 'icmp', atau 'any')", protocol)
+			return
+		}
+
+		srcIP := args[4]
+		dstIP := args[5]
+		dstPort := 0
+
+		if len(args) >= 7 {
+			p, err := strconv.Atoi(args[6])
+			if err != nil {
+				errs.PrintErrorf("Port tujuan harus berupa angka: %s", args[6])
+				return
+			}
+			dstPort = p
+		}
+
+		// Daftarkan aturan baru ke memori router
+		rule := devices.ACLRule{
+			Action:   aclAction,
+			Protocol: protocol,
+			SrcIP:    srcIP,
+			DstIP:    dstIP,
+			DstPort:  dstPort,
+		}
+
+		router.ACLRules = append(router.ACLRules, rule)
+		
+		portDisplay := "any"
+		if dstPort != 0 {
+			portDisplay = strconv.Itoa(dstPort)
+		}
+		fmt.Printf("[System] Aturan Firewall berhasil dipasang di %s: %s %s [Src: %s] -> [Dst: %s:%s]\n", 
+			routerName, strings.ToUpper(aclAction), strings.ToUpper(protocol), srcIP, dstIP, portDisplay)
+
+	default:
+		errs.PrintErrorf("Sub-perintah acl tidak dikenal: %s (Gunakan 'add', 'show', atau 'clear')", action)
 	}
 }
