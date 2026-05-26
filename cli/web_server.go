@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"sync"
 )
 
 // Untuk graf Vis.js di Frontend
