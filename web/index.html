@@ -226,6 +226,17 @@ Type 'help' to see all commands.
                         });
                     });
                     network.on("stabilizationIterationsDone", () => network.setOptions({ physics: false }));
+
+                    // Automated filled nodes
+                    network.on("click", function(params) {
+                        if (params.nodes.length > 0) {
+                            const nodeId = params.nodes[0];
+                            const cmdInput = document.getElementById('cmd-input');
+                            cmdInput.value = nodeId + " ";
+                            cmdInput.focus();
+                        }
+                    });
+
                 } else {
                     network.setOptions({ physics: true });
                     setTimeout(() => { 
@@ -242,10 +253,51 @@ Type 'help' to see all commands.
         const cmdInput = document.getElementById('cmd-input');
         const termOutput = document.getElementById('terminal-output');
 
+        // Command History
+        let cmdHistory = [];
+        let historyIndex = -1;
+
         cmdInput.addEventListener('keydown', async function(e) {
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (cmdHistory.length > 0) {
+                    if (historyIndex === -1) historyIndex = cmdHistory.length - 1;
+                    else if (historyIndex > 0) historyIndex--;
+                    cmdInput.value = cmdHistory[historyIndex];
+                }
+                return;
+            }
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (historyIndex !== -1) {
+                    if (historyIndex < cmdHistory.length - 1) {
+                        historyIndex++;
+                        cmdInput.value = cmdHistory[historyIndex];
+                    } else {
+                        historyIndex = -1;
+                        cmdInput.value = '';
+                    }
+                }
+                return;
+            }
+
             if (e.key === 'Enter') {
                 const cmd = cmdInput.value.trim();
                 if (!cmd) return;
+
+                // Simpan perintah ke history dan kembalikan index ke posisi awal
+                if (cmdHistory[cmdHistory.length - 1] !== cmd) {
+                    cmdHistory.push(cmd);
+                }
+                historyIndex = -1;
+
+                // Clear Command
+                if (cmd.toLowerCase() === "clear") {
+                    termOutput.innerHTML = `<span class="sys-ok">[System] Terminal MAGI Web dibersihkan.</span>\n`;
+                    cmdInput.value = '';
+                    return;
+                }
 
                 termOutput.innerHTML += `\n<span class="cmd-echo">magi&gt; ${cmd}</span>\n`;
                 cmdInput.value = ''; 
