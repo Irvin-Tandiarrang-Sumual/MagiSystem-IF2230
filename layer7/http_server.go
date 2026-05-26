@@ -47,7 +47,7 @@ func (s *HTTPServer) Start() {
 				}
 			}
 
-			go s.handleConnection(conn)
+			s.handleConnection(conn)
 		}
 	}()
 }
