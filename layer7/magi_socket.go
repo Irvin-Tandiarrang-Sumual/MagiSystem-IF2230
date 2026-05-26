@@ -5,6 +5,7 @@ import (
 	"magi/devices"
 	"magi/layer3"
 	"magi/layer4"
+	"math/rand"
 	"time"
 )
 
@@ -116,7 +117,9 @@ func (s *MagiSocket) Connect(ip string, port uint16) error {
 		}
 
 		localIP := s.node.GetLocalIPv4()
-		var localPort uint16 = 30000
+		minPort := 49152
+		maxPort := 65535
+		localPort := uint16(rand.Intn(maxPort-minPort+1) + minPort)
 
 		// Mulai pengiriman SYN (State -> SYN_SENT)
 		_, err := handler.InitiateConnect(s.node, localIP, ip, localPort, port)

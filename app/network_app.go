@@ -7,13 +7,49 @@ import (
 	"magi/layer4"
 	"magi/layer7"
 	"magi/utils"
+	"math/rand"
 	"strings"
+	"sync"
 	"time"
 )
 
-/*
-Notes: masih belom tahu si perlu return atau engga h3h3
-*/
+// Tabel Ephemeral Port
+var (
+	portTableMutex  sync.Mutex
+	activeHostPorts = make(map[string]map[uint16]bool)
+)
+
+// Mencari dan mem-booking port kosong untuk sebuah Host
+func allocateEphemeralPort(hostName string) (uint16, error) {
+	portTableMutex.Lock()
+	defer portTableMutex.Unlock()
+
+	if activeHostPorts[hostName] == nil {
+		activeHostPorts[hostName] = make(map[uint16]bool)
+	}
+
+	minPort := 49152
+	maxPort := 65535
+
+	// Cari port secara acak, maksimal percobaan sesuai jumlah range port
+	for i := 0; i < (maxPort - minPort + 1); i++ {
+		port := uint16(rand.Intn(maxPort-minPort+1) + minPort)
+		if !activeHostPorts[hostName][port] {
+			activeHostPorts[hostName][port] = true // Booking port!
+			return port, nil
+		}
+	}
+	return 0, fmt.Errorf("semua ephemeral port pada %s penuh", hostName)
+}
+
+// Mlepaskan booking port setelah koneksi selesai
+func freeEphemeralPort(hostName string, port uint16) {
+	portTableMutex.Lock()
+	defer portTableMutex.Unlock()
+	if activeHostPorts[hostName] != nil {
+		delete(activeHostPorts[hostName], port)
+	}
+}
 
 func (s *State) Ping(hostName string, targetIp string) string {
 	node, exists := s.Nodes[hostName]
@@ -171,12 +207,21 @@ func (s *State) TcpConnect(hostName string, targetIP string, portNumber int) (st
 		return "", fmt.Errorf("Invalid TCP handler type on %s", hostName)
 	}
 
+	// Cari port kosong dari tabel
+	randomSourcePort, err := allocateEphemeralPort(hostName)
+	if err != nil {
+		return "", err
+	}
+
+	// Memastikan port dilepas kembali
+	defer freeEphemeralPort(hostName, randomSourcePort)
+
 	// Connect them together
 	result, err := tcpHandler.InitiateConnect(
 		host,
 		host.GetLocalIPv4(),
 		targetIP,
-		12345, // Masih hardcoded, diubah nanti dulu (?)
+		randomSourcePort, 
 		uint16(portNumber),
 	)
 
