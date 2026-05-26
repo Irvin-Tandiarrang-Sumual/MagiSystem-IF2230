@@ -8,7 +8,11 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 )
+
+var webServerStartOnce sync.Once
+var webServerAlreadyStarted bool
 
 // Untuk graf Vis.js di Frontend
 type VisNode struct {
@@ -155,20 +159,23 @@ func (c *CLI) HandleWebStart(args []string) {
 		port = args[0]
 	}
 
-	// Routing API
-	http.HandleFunc("/api/topology", c.apiTopologyHandler)
-	http.HandleFunc("/api/command", c.apiCommandHandler)
+	webServerStartOnce.Do(func() {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/topology", c.apiTopologyHandler)
+		mux.HandleFunc("/api/command", c.apiCommandHandler)
 
-	// Routing untuk menampilkan file HTML statis
-	http.Handle("/", http.FileServer(http.Dir("./web")))
+		// Routing untuk menampilkan file HTML statis
+		mux.Handle("/", http.FileServer(http.Dir("./web")))
 
-	fmt.Printf("[System] Memulai MAGI Web Dashboard di http://localhost:%s\n", port)
-	
-	// Jalankan server di goroutine agar tidak memblokir CLI terminal
-	go func() {
-		err := http.ListenAndServe(":"+port, nil)
-		if err != nil {
-			fmt.Printf("\n[Error] Web Server berhenti: %v\nmagi> ", err)
-		}
-	}()
+		fmt.Printf("[System] Memulai MAGI Web Dashboard di http://localhost:%s\n", port)
+
+		// Jalankan server di goroutine agar tidak memblokir CLI terminal
+		go func() {
+			err := http.ListenAndServe(":"+port, mux)
+			if err != nil {
+				fmt.Printf("\n[Error] Web Server berhenti: %v\nmagi> ", err)
+			}
+		}()
+		webServerAlreadyStarted = true
+	})
 }

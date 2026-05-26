@@ -14,9 +14,9 @@ Malaikat ke-11, Ireul, telah menginfeksi dan menghancurkan seluruh protokol komu
 
 ## Deskripsi Proyek
 
-MAGI System merupakan simulator jaringan berbasis CLI yang dibangun menggunakan bahasa Go. Simulator ini mengimplementasikan beberapa komponen utama jaringan komputer
+MAGI System adalah simulator jaringan berbasis CLI yang ditulis dengan Go. Simulator ini menyediakan device jaringan, simulasi protokol, konfigurasi topologi, dan dashboard web untuk pengujian.
 
-Fitur utama yang tersedia:
+Fitur utama:
 
 * Simulasi device jaringan:
   * Host
@@ -170,7 +170,7 @@ Centang (*checklist*) kotak di bawah ini sesuai dengan *layer* yang telah kelomp
 * [x] **Milestone 2: Network Layer (L3)** - Implementasi resolusi *Longest Prefix Match Routing*, *Inter-VLAN Routing*, modifikasi parameter TTL, kalkulasi *Checksum* IPv4, dan pengiriman *ICMP Error Messages*.
 * [x] **Milestone 3: Transport Layer (L4)** - Penyusunan *State Machine* TCP (*3-Way Handshake*, *Receive Buffers*, *4-Way Teardown*), protokol UDP, dan kalkulasi *Pseudo-Header*.
 * [x] **Milestone 4: Application Layer (L7)** - Pembuatan *Wrapper API* `MagiSocket` untuk mengabstraksi komunikasi OS, serta perakitan layanan mandiri DHCP, DNS, dan server HTTP.
-* [ ] **Milestone 5: Fitur Bonus** - [Sebutkan fitur lanjutan yang kelompok Anda targetkan, misal: *Topology Visualizer*, *IP Fragmentation*, *ACL*, *NAT/PAT*, *RIPv2*, atau *Asynchronous Engine*].
+* [ ] **Milestone 5: Fitur Bonus** - *Topology Visualizer*, *ACL*, *RIPv2*, *GUI*.
 
 ## Pembagian Tugas
 
@@ -178,5 +178,5 @@ Centang (*checklist*) kotak di bawah ini sesuai dengan *layer* yang telah kelomp
 
 * **Irvin Tandiarrang Sumual (13524030):** Milestone 0: Fondasi Simulasi
 * **Bernhard Aprillio Pramana (13524074):** Milestone 4: Application Layer (L7) : UDP Wrapper, DHCP Message Struct, DHCP Server, DHCP Client, DNS Service, CLI Integration, Testing
-* **Moreno Syawali Ganda Sugita (13524096):** Milestone 4: Application Layer (L7) : TCP Wrapper, HTTP Server - Lifecycle, HTTP Server - Parser & Response, HTTP Client, CLI Integration, Testing
+* **Moreno Syawali Ganda Sugita (13524096):** Milestone 4: Application Layer (L7) : TCP Wrapper, HTTP Server - Lifecycle, HTTP Server - Parser & Response, HTTP Client, CLI Integration, Testing, Spesifikasi bonus
 * **Jennifer Khang (13524110):** Milestone 1: Data Link Layer (L2), Milestone 2: Network Layer (L3), Milestone 3: Transport Layer (L4), 
