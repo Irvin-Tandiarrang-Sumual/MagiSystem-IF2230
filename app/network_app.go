@@ -172,11 +172,29 @@ func (s *State) TcpConnect(hostName string, targetIP string, portNumber int) (st
 	}
 
 	// Connect them together
+	seed := 30000 + int(time.Now().UnixNano()%20000)
+	localPort := uint16(seed)
+	foundPort := false
+	for i := 0; i < 500; i++ {
+		key := layer4.ConnectionKey{SrcIP: host.GetLocalIPv4(), SrcPort: localPort, DstIP: targetIP, DstPort: uint16(portNumber)}
+		if tcpHandler.GetManager().FindConnection(key) == nil {
+			foundPort = true
+			break
+		}
+		localPort++
+		if localPort < 30000 {
+			localPort = 30000
+		}
+	}
+	if !foundPort {
+		return "", fmt.Errorf("gagal mengalokasikan source port TCP")
+	}
 	result, err := tcpHandler.InitiateConnect(
 		host,
 		host.GetLocalIPv4(),
 		targetIP,
-		12345, // Masih hardcoded, diubah nanti dulu (?)
+		localPort,
+		// 12345, // Masih hardcoded, diubah nanti dulu (?)
 		uint16(portNumber),
 	)
 
