@@ -5,16 +5,9 @@ import (
 	"magi/devices"
 	"magi/layer3"
 	"magi/layer4"
-	"sync/atomic"
+	"math/rand"
 	"time"
 )
-
-var tcpEphemeralCounter uint32 = 30000
-
-func nextEphemeralTCPPort() uint16 {
-	n := atomic.AddUint32(&tcpEphemeralCounter, 1)
-	return uint16(30000 + ((n - 30000) % 30000))
-}
 
 type AddressFamily int
 type SocketType int
@@ -94,26 +87,23 @@ func (s *MagiSocket) Accept() (*MagiSocket, error) {
 	manager := handler.GetManager()
 	listenIP, listenPort := s.tcp.GetLocalAddr()
 
-	for attempts := 0; attempts < 200; attempts++ {
-		sockets := manager.GetAllSockets()
-		for _, sock := range sockets {
-			if sock == s.tcp {
-				continue
-			}
-			lip, lport := sock.GetLocalAddr()
-			
-			if sock.IsAccepted() {
-				continue
-			}
-			if lip == listenIP && lport == listenPort && sock.IsConnected() {
-				sock.MarkAccepted()
-				return &MagiSocket{node: s.node, family: s.family, typeSocket: s.typeSocket, tcp: sock}, nil
-			}
+	sockets := manager.GetAllSockets()
+	for _, sock := range sockets {
+		if sock == s.tcp {
+			continue
 		}
-		time.Sleep(25 * time.Millisecond)
+		lip, lport := sock.GetLocalAddr()
+
+		if sock.IsAccepted() {
+			continue
+		}
+		if lip == listenIP && lport == listenPort && sock.IsConnected() {
+			sock.MarkAccepted()
+			return &MagiSocket{node: s.node, family: s.family, typeSocket: s.typeSocket, tcp: sock}, nil
+		}
 	}
 
-	return nil, errors.New("accept timeout")
+	return nil, nil
 }
 
 func (s *MagiSocket) Connect(ip string, port uint16) error {
@@ -124,21 +114,7 @@ func (s *MagiSocket) Connect(ip string, port uint16) error {
 		}
 
 		localIP := s.node.GetLocalIPv4()
-		var localPort uint16
-		foundPort := false
-		for i := 0; i < 200; i++ {
-			candidate := nextEphemeralTCPPort()
-			key := layer4.ConnectionKey{SrcIP: localIP, SrcPort: candidate, DstIP: ip, DstPort: port}
-			if handler.GetManager().FindConnection(key) == nil {
-				localPort = candidate
-				foundPort = true
-				break
-			}
-		}
-		if !foundPort {
-			return errors.New("gagal mengalokasikan ephemeral TCP source port")
-		}
-		// var localPort uint16 = 30000
+		localPort := s.allocateLocalPort(handler.GetManager(), localIP)
 
 		// Mulai pengiriman SYN (State -> SYN_SENT)
 		_, err := handler.InitiateConnect(s.node, localIP, ip, localPort, port)
@@ -168,6 +144,31 @@ func (s *MagiSocket) Connect(ip string, port uint16) error {
 		return s.udp.Connect(ip, port)
 	}
 	return errors.New("tipe soket tidak valid")
+}
+
+func (s *MagiSocket) allocateLocalPort(manager *layer4.TCPSocketManager, localIP string) uint16 {
+	used := make(map[uint16]bool)
+	for _, sock := range manager.GetAllSockets() {
+		ip, port := sock.GetLocalAddr()
+		if ip == localIP {
+			used[port] = true
+		}
+	}
+
+	for port := uint16(30000); port < 32768; port++ {
+		if !used[port] {
+			return port
+		}
+	}
+
+	for i := 0; i < 1000; i++ {
+		candidate := uint16(30000 + rand.Intn(32768-30000))
+		if !used[candidate] {
+			return candidate
+		}
+	}
+
+	return 30000
 }
 
 func (s *MagiSocket) Send(data []byte) error {
@@ -234,6 +235,19 @@ func (s *MagiSocket) Close() error {
 		if !ok {
 			return errors.New("TCP handler tidak tersedia pada host")
 		}
+
+		state := s.tcp.GetState()
+		if state == layer4.TCP_STATE_ESTABLISHED || state == layer4.TCP_STATE_CLOSEWAIT {
+			srcIP, _ := s.tcp.GetLocalAddr()
+			dstIP, _ := s.tcp.GetRemoteAddr()
+			fin := s.tcp.CreateFIN()
+			fin.RecomputeChecksum(srcIP, dstIP)
+			s.node.SendIPPacket(dstIP, &layer3.IPPacket{
+				VersionIHL: 0x45, TTL: 64, Protocol: layer3.IPProtocolTCP,
+				SourceIP: srcIP, DestIP: dstIP, Payload: fin.ToBytes(),
+			})
+		}
+
 		return s.tcp.Close(handler.GetManager()) // TCP 4-Way Teardown
 	} else if s.typeSocket == SOCK_DGRAM && s.udp != nil {
 		return s.udp.Close() // UDP Clean up

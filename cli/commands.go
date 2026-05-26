@@ -48,6 +48,7 @@ func (c *CLI) Run() {
 		}
 
 		c.ExecuteCommand(trimmedLine)
+		c.state.ProcessHTTPServers()
 	}
 }
 

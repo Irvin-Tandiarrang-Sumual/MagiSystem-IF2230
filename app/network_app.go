@@ -229,8 +229,13 @@ func (s *State) HttpGet(hostName string, url string) string {
 	}
 
 	host := node.(*devices.Host)
+	server := s.FindHTTPServerByIP(target)
 
-	resp, err := layer7.HttpGet(host, target, "/")
+	resp, err := layer7.HttpGet(host, target, "/", func() {
+		if server != nil {
+			server.ProcessPending()
+		}
+	})
 	if err != nil {
 		return fmt.Sprintf("HTTP GET gagal: %v", err)
 	}
