@@ -5,8 +5,16 @@ import (
 	"magi/devices"
 	"magi/layer3"
 	"magi/layer4"
+	"sync/atomic"
 	"time"
 )
+
+var tcpEphemeralCounter uint32 = 30000
+
+func nextEphemeralTCPPort() uint16 {
+	n := atomic.AddUint32(&tcpEphemeralCounter, 1)
+	return uint16(30000 + ((n - 30000) % 30000))
+}
 
 type AddressFamily int
 type SocketType int
@@ -116,7 +124,21 @@ func (s *MagiSocket) Connect(ip string, port uint16) error {
 		}
 
 		localIP := s.node.GetLocalIPv4()
-		var localPort uint16 = 30000
+		var localPort uint16
+		foundPort := false
+		for i := 0; i < 200; i++ {
+			candidate := nextEphemeralTCPPort()
+			key := layer4.ConnectionKey{SrcIP: localIP, SrcPort: candidate, DstIP: ip, DstPort: port}
+			if handler.GetManager().FindConnection(key) == nil {
+				localPort = candidate
+				foundPort = true
+				break
+			}
+		}
+		if !foundPort {
+			return errors.New("gagal mengalokasikan ephemeral TCP source port")
+		}
+		// var localPort uint16 = 30000
 
 		// Mulai pengiriman SYN (State -> SYN_SENT)
 		_, err := handler.InitiateConnect(s.node, localIP, ip, localPort, port)
