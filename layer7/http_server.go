@@ -12,7 +12,6 @@ type HTTPServer struct {
 	host    *devices.Host
 	socket  *MagiSocket
 	running bool
-	stop    chan struct{}
 }
 
 func NewHTTPServer(host *devices.Host) (*HTTPServer, error) {
@@ -25,7 +24,7 @@ func NewHTTPServer(host *devices.Host) (*HTTPServer, error) {
 		return nil, err
 	}
 
-	server := &HTTPServer{host: host, socket: sock, stop: make(chan struct{})}
+	server := &HTTPServer{host: host, socket: sock}
 	return server, nil
 }
 
@@ -34,22 +33,23 @@ func (s *HTTPServer) Start() {
 		return
 	}
 	s.running = true
-	go func() {
-		for s.running {
-			conn, err := s.socket.Accept()
-			if err != nil {
-				select {
-				case <-s.stop:
-					return
-				default:
-					time.Sleep(10 * time.Millisecond)
-					continue
-				}
-			}
+}
 
-			go s.handleConnection(conn)
+func (s *HTTPServer) ProcessPending() {
+	if !s.running {
+		return
+	}
+
+	for {
+		conn, err := s.socket.Accept()
+		if err != nil {
+			return
 		}
-	}()
+		if conn == nil {
+			return
+		}
+		s.handleConnection(conn)
+	}
 }
 
 func (s *HTTPServer) Stop() {
@@ -57,7 +57,6 @@ func (s *HTTPServer) Stop() {
 		return
 	}
 	s.running = false
-	close(s.stop)
 	_ = s.socket.Close()
 }
 
@@ -99,7 +98,7 @@ func (s *HTTPServer) handleConnection(conn *MagiSocket) {
 }
 
 // Simple HTTP client helper
-func HttpGet(host *devices.Host, ip string, path string) (string, error) {
+func HttpGet(host *devices.Host, ip string, path string, processPending func()) (string, error) {
 	sock := NewMagiSocket(host, AF_INET, SOCK_STREAM)
 	if err := sock.Connect(ip, 80); err != nil {
 		return "", err
@@ -132,6 +131,9 @@ func HttpGet(host *devices.Host, ip string, path string) (string, error) {
 	// Try reading response for up to 3 seconds
 	start := time.Now()
 	for time.Since(start) < 3*time.Second {
+		if processPending != nil {
+			processPending()
+		}
 		payload, err := sock.Recv(65535)
 		if err != nil {
 			time.Sleep(10 * time.Millisecond)

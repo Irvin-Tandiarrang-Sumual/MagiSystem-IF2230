@@ -2,6 +2,7 @@ package app
 
 import (
 	"magi/core"
+	"magi/devices"
 	"magi/layer7"
 )
 
@@ -54,6 +55,29 @@ func (s *State) AddNewNode(n core.Node) bool {
 
 func (s *State) GetNode(name string) core.Node {
 	return s.Nodes[name]
+}
+
+func (s *State) FindHTTPServerByIP(ip string) *layer7.HTTPServer {
+	for nodeName, node := range s.Nodes {
+		host, ok := node.(*devices.Host)
+		if !ok {
+			continue
+		}
+		if host.GetLocalIPv4() == ip {
+			if srv, exists := s.HTTPServers[nodeName]; exists {
+				return srv
+			}
+		}
+	}
+	return nil
+}
+
+func (s *State) ProcessHTTPServers() {
+	for _, server := range s.HTTPServers {
+		if server != nil {
+			server.ProcessPending()
+		}
+	}
 }
 
 func (s *State) AddNewLink(l *core.Link) bool {
